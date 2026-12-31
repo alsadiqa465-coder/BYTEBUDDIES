@@ -5,7 +5,7 @@ const say = t => { $("msg").textContent = t || ""; if (t) $("msg").scrollIntoVie
 async function run(q) { const { data, error } = await q; if (error) { say(error.message); throw error; } return data; }
 const field = (label, id, attrs = "") => `<label class="field">${label}<input id="${id}" ${attrs}></label>`;
 const options = (list, label) => list.map(x => `<option value="${esc(x.id)}">${esc(label(x))}</option>`).join("");
-let me, user;
+let me, user, term = 1;
 // One handler per form; errors are already shown by run().
 const onSubmit = (id, fn) => { const f = $(id); if (f) f.onsubmit = async e => { e.preventDefault(); say(""); const b = f.querySelector("button"); b.disabled = true; try { await fn(); } catch (x) { say(x.message); } b.disabled = false; }; };
 
@@ -41,7 +41,7 @@ function register() {
 async function dashboard() {
   const admin = me.role === "super_admin";
   app.innerHTML = `<p style="margin-top:20px">Signed in as <b>${esc(me.full_name)}</b> <button class="btn alt" id="out">Sign out</button></p>
-  <div id="admin"></div><div class="card"><h2>My classes</h2><label class="field">Class<select id="cls"></select></label><form id="newclass"></form></div><div id="klass"></div><div id="materials"></div>`;
+  <div id="admin"></div><div class="card"><h2>My classes</h2><label class="field">Class<select id="cls"></select></label><form id="newclass"></form></div><div class="card"><h2>Term</h2><div class="tsel">${[1, 2, 3].map(x => `<button data-term="${x}" aria-pressed="${x === term}">Term ${x}</button>`).join("")}</div></div><div id="klass"></div><div id="materials"></div>`;
   signOut();
   if (admin) await adminPanel();
   const schools = await run(db.from("schools").select("*").order("name"));
@@ -55,8 +55,9 @@ async function dashboard() {
   });
   $("cls").onchange = () => klass(classes.find(c => c.id === $("cls").value), schools);
   if (classes.length) await klass(classes[0], schools);
-  const mats = await run(db.from("teaching_materials").select("*").order("term").order("week").order("kind"));
-  $("materials").innerHTML = `<div class="card"><h2>Teaching materials</h2>${mats.map(m => `<details><summary><b>Term ${m.term}, Week ${m.week}: ${esc(m.title)}</b></summary><p class="pre">${esc(m.body)}</p></details>`).join("") || "<p>Available once your school has an active licence.</p>"}</div>`;
+  app.querySelectorAll("[data-term]").forEach(x => x.onclick = async () => { term = +x.dataset.term; await dashboard(); });
+  const mats = await run(db.from("teaching_materials").select("*").eq("term", term).order("week").order("kind"));
+  $("materials").innerHTML = `<div class="card"><h2>Term ${term} teaching materials</h2>${mats.map(m => `<details><summary><b>${m.week ? `Week ${m.week}: ` : ""}${esc(m.title)}</b></summary><p class="pre">${esc(m.body)}</p></details>`).join("") || "<p>Nothing loaded yet, or your school has no active licence.</p>"}</div>`;
 }
 
 async function adminPanel() {
@@ -76,24 +77,24 @@ async function adminPanel() {
 async function klass(c, schools) {
   const school = schools.find(s => s.id === c.school_id);
   const pupils = await run(db.from("pupils").select("id,pupil_no,name").eq("class_id", c.id).order("pupil_no"));
-  const scores = pupils.length ? await run(db.from("scores").select("*").eq("term", 1).in("pupil_id", pupils.map(p => p.id))) : [];
+  const scores = pupils.length ? await run(db.from("scores").select("*").eq("term", term).in("pupil_id", pupils.map(p => p.id))) : [];
   const tests = await run(db.from("tests").select("*").eq("class_id", c.id).order("opens", { ascending: false }));
-  const open = tests.find(t => new Date(t.closes) > new Date());
+  const open = tests.find(t => t.term === term && new Date(t.closes) > new Date());
   const cols = [["mid_term", "Test", school.mid_weight], ["practical", "Practical", school.practical_weight], ["project", "Project", school.project_weight]];
   const get = (p, k) => scores.find(s => s.pupil_id === p.id && s.component === k);
   $("klass").innerHTML = `<div class="card"><h2>${esc(c.name)}: class code ${esc(c.code)}</h2>
   <form id="pup"><h3>Add a pupil</h3><p>Get parent or school consent first. Write down the PIN: it cannot be shown again.</p>${field("Pupil number", "pn", "required")}${field("Name", "pm", "required")}${field("PIN (4 to 6 digits)", "pp", 'required inputmode="numeric" pattern="[0-9]{4,6}"')}<button class="btn">Add pupil</button></form></div>
-  <div class="card"><h2>Week 1 test</h2>${open ? `<p>Open until ${esc(new Date(open.closes).toLocaleString())}.</p><button class="btn alt" id="close">Close it now</button>` : `<form id="open">${field("Keep open for how many hours?", "hr", 'type="number" min="1" max="168" value="2" required')}<button class="btn">Open test for this class</button></form>`}</div>
-  <div class="card"><h2>Term 1 score book</h2><p>Continuous assessment only. The Week 1 test fills the test column.</p><div class="scroll"><table><tr><th>No.</th><th>Pupil</th>${cols.map(x => `<th>${x[1]} /${x[2]}</th>`).join("")}<th>Total</th></tr>
+  <div class="card"><h2>Term ${term} mid-term test (Weeks 1 to 5)</h2>${open ? `<p>Open until ${esc(new Date(open.closes).toLocaleString())}.</p><button class="btn alt" id="close">Close it now</button>` : `<form id="open">${field("Keep open for how many hours?", "hr", 'type="number" min="1" max="168" value="2" required')}<button class="btn">Open test for this class</button></form>`}</div>
+  <div class="card"><h2>Term ${term} score book</h2><p>Continuous assessment only. The mid-term test fills the test column.</p><div class="scroll"><table><tr><th>No.</th><th>Pupil</th>${cols.map(x => `<th>${x[1]} /${x[2]}</th>`).join("")}<th>Total</th></tr>
   ${pupils.map(p => `<tr><td>${esc(p.pupil_no)}</td><td>${esc(p.name)}</td>${cols.map(([k, label, max]) => `<td><input type="number" min="0" max="${max}" step="0.5" value="${get(p, k)?.mark ?? ""}" data-p="${p.id}" data-k="${k}" data-max="${max}" aria-label="${label} mark for ${esc(p.name)}"></td>`).join("")}<td><b>${cols.every(x => get(p, x[0])) ? cols.reduce((t, x) => t + Number(get(p, x[0]).mark), 0) : "-"}</b></td></tr>`).join("")}</table></div>
   <p><button class="btn alt" id="refresh">Refresh scores</button></p></div>`;
   const again = () => klass(c, schools);
   $("refresh").onclick = again;
   onSubmit("pup", async () => { await run(db.rpc("add_pupil", { p_class: c.id, p_no: $("pn").value.trim(), p_name: $("pm").value.trim(), p_pin: $("pp").value })); await again(); });
   onSubmit("open", async () => {
-    const qs = await run(db.from("questions").select("id").eq("term", 1).eq("week", 1));
-    if (!qs.length) return say("No questions found. Your school needs an active licence.");
-    const t = await run(db.from("tests").insert({ class_id: c.id, term: 1, title: "Week 1: Digital Devices", opens: new Date(Date.now() - 60000).toISOString(), closes: new Date(Date.now() + $("hr").value * 3600000).toISOString() }).select().single());
+    const qs = await run(db.from("questions").select("id").eq("term", term).lte("week", 5));
+    if (!qs.length) return say("No questions found. Load the course content, and check the school licence.");
+    const t = await run(db.from("tests").insert({ class_id: c.id, term, title: `Term ${term} mid-term test`, opens: new Date(Date.now() - 60000).toISOString(), closes: new Date(Date.now() + $("hr").value * 3600000).toISOString() }).select().single());
     await run(db.from("test_questions").insert(qs.map(q => ({ test_id: t.id, question_id: q.id }))));
     await again();
   });
@@ -104,7 +105,7 @@ async function klass(c, schools) {
     let reason = null;
     if (old) { reason = prompt("Why are you changing this score?"); if (!reason?.trim()) return again(); }
     say("");
-    try { await run(old ? db.from("scores").update({ mark, change_reason: reason }).eq("id", old.id) : db.from("scores").insert({ pupil_id: i.dataset.p, term: 1, component: i.dataset.k, mark, max_mark: max })); await again(); } catch (x) {}
+    try { await run(old ? db.from("scores").update({ mark, change_reason: reason }).eq("id", old.id) : db.from("scores").insert({ pupil_id: i.dataset.p, term, component: i.dataset.k, mark, max_mark: max })); await again(); } catch (x) {}
   });
 }
 start().catch(e => say(e.message));
