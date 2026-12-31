@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ByteBuddies: Digital Literacy 4</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body>
+<header><div class="wrap bar"><span class="logo">Byte<b>Buddies</b></span><nav aria-label="Main"><a href="index.html">Home</a><a href="index.html#learn">Learn</a><a href="pupil.html">Take a test</a><a href="teacher.html">Teachers</a></nav></div></header>
+<main class="wrap"><section id="home">
+
+<div class="hero"><div><span class="tag">Primary 4 · Three terms · 30 topics</span><h1>Byte<span>Buddies</span></h1>
+<p>Learn digital skills with Ada and Musa. The online companion to the Basic 4 Digital Literacy textbook.</p>
+<div class="row"><button class="btn" data-show="learn">Start Week 1</button><a class="btn alt" href="teacher.html">I'm a teacher</a></div></div>
+<img class="photo" src="art/photo.jpg" alt="A pupil smiling while using a laptop"></div>
+<div class="block"><h2>What you will learn</h2><p>Week 1 is open now. The other weeks are coming.</p><div class="terms" id="toc"></div></div>
+<div class="block grid"><div class="tile"><h3>The book</h3>Simple English, Nigerian examples, activities in every chapter and no-device alternatives.</div>
+<div class="tile"><h3>Get a copy</h3>[PRICE AND WHERE TO BUY]</div><div class="tile"><h3>Contact us</h3>WhatsApp: [YOUR NUMBER]<br>Email: [YOUR EMAIL]</div></div>
+</section><section id="learn">
+
+<div class="hero"><div><span class="tag">Digital Literacy 4 · Term 1 · Week 1</span><h1>Digital <span>Devices</span></h1>
+<p>Join Ada and Musa. Find out which things around you are digital, and what they can do.</p>
+<div class="row"><button class="btn" data-go="game">Play: digital or not?</button><a class="btn alt" href="pupil.html">I'm ready for the test</a></div></div>
+<img class="photo" src="art/photo.jpg" alt="A pupil smiling while using a laptop"></div>
+<div class="say"><img src="art/ada.png" alt="Ada"><p>My mum just called my uncle in Enugu on her phone. Musa, is a phone a digital device?</p></div>
+<div class="say r"><img src="art/musa.png" alt="Musa"><p>Yes! So are laptops and smart watches. Let's find out why.</p></div>
+
+<div class="block"><h2>Our mission this week</h2><div class="grid mission"><div><b>1</b>Explain what a digital device is</div><div><b>2</b>Identify digital devices</div><div><b>3</b>List their uses</div></div></div>
+<div class="block"><h2>Word basket</h2><p>Tap a word to see its meaning.</p><div class="grid words">
+<button aria-expanded="false" data-m="Works with electricity from a socket or battery.">Electronic</button>
+<button aria-expanded="false" data-m="Facts, words, pictures or sounds that tell us something.">Information</button>
+<button aria-expanded="false" data-m="To keep something for later.">Store</button>
+<button aria-expanded="false" data-m="A tool made to do a job.">Device</button></div></div>
+<div class="block"><div class="def">A digital device is an electronic tool that can <b>receive</b>, <b>store</b>, <b>use</b> and <b>show</b> information.</div></div>
+
+<div class="block"><h2>Meet the family</h2><div class="grid">
+<div class="tile"><img src="art/desk.png" alt="Desktop computer"><h3>Desktop computer</h3>Stays on a table and has separate parts.</div>
+<div class="tile"><img src="art/lap.png" alt="Laptop"><h3>Laptop</h3>Folds up, so you can carry it about.</div>
+<div class="tile"><img src="art/phone.png" alt="Mobile phone"><h3>Mobile phone</h3>Used to call, send messages and learn.</div>
+<div class="tile"><img src="art/watch.png" alt="Smart watch"><h3>Smart watch</h3>Worn on the wrist. Tells time and counts steps.</div></div></div>
+
+<div class="block"><h2>How a phone takes a photograph</h2><div class="steps" id="steps"></div><div class="stage"><img src="art/phone.png" alt=""><div><h3 id="st"></h3><p id="sd"></p></div></div></div>
+<div class="block game" id="game"><h2>Digital or not?</h2><p id="score" role="status">Tap Yes or No under each picture.</p><div class="things" id="things"></div></div>
+<div class="block"><h2>Be a safe user</h2><div class="say"><img src="art/musa.png" alt="Musa"><p>Ask an adult first. Use clean, dry hands. Keep water and food away. Never touch damaged wires or wet sockets. Rest your eyes often.</p></div></div>
+</section></main>
+<script>
+const $=i=>document.getElementById(i),all=s=>document.querySelectorAll(s);
+all(".words button").forEach(b=>{const w=b.textContent;b.onclick=()=>{const o=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",o);b.textContent=o?b.dataset.m:w}});
+const S=[["Receive","The camera takes in the picture."],["Use","The phone works on the picture."],["Store","The phone keeps it safely."],["Show","The screen shows it to you."]];
+function step(n){$("st").textContent=(n+1)+". "+S[n][0];$("sd").textContent=S[n][1];all("#steps button").forEach((b,i)=>b.setAttribute("aria-pressed",i===n))}
+S.forEach((s,i)=>{const b=document.createElement("button");b.textContent=s[0];b.onclick=()=>step(i);$("steps").append(b)});step(0);
+const T=[["lap","Laptop",1],["broom","Broom",0],["watch","Smart watch",1],["chair","Chair",0],["phone","Mobile phone",1],["desk","Desktop computer",1]],got={};
+T.forEach(([a,n,y],i)=>{const d=document.createElement("div");d.className="thing";d.innerHTML=`<img src="art/${a}.png" alt="${n}"><br>${n}<div><button>Yes</button><button>No</button></div>`;d.querySelectorAll("button").forEach((b,j)=>b.onclick=()=>{const ok=(j===0)===!!y;d.className="thing "+(ok?"ok":"no");got[i]=ok;const c=Object.values(got).filter(Boolean).length;$("score").textContent=`${ok?"Correct!":"Not quite, try again."} ${c} of ${T.length} sorted correctly.`});$("things").append(d)});
+const TOC=[["Digital Devices","History of Digital Devices","Parts of Digital Devices","Peripheral Devices","The Keyboard","The Mouse","Output Devices","Interface Customisation","Files and Folders","Saving and Storing Files"],["MS Word","MS PowerPoint","MS Excel","Passwords","Safe Internet Use","Phishing","Cyberbullying","Inclusivity in Digital Content","Basics of Programming","Coding with Scratch"],["Sequence in Programming","Game Environment (1)","Game Environment (2)","Sketching with Block Coding","Basics of Robotics","Robot Components","Autonomous Robot Car","PictoBlox Games (1)","PictoBlox Games (2)","Artificial Intelligence"]];
+$("toc").innerHTML=TOC.map((t,i)=>`<div class="term"><h3>Term ${i+1}</h3><ol>${t.map((n,j)=>`<li>${n}${i||j?"":' <button data-show="learn">Open</button>'}</li>`).join("")}</ol></div>`).join("");
+
+function show(){const v=location.hash==="#learn"?"learn":"home";$("home").hidden=v!=="home";$("learn").hidden=v!=="learn";scrollTo(0,0)}
+all("[data-show]").forEach(b=>b.onclick=()=>{location.hash=b.dataset.show});
+all("[data-go]").forEach(b=>b.onclick=()=>$(b.dataset.go).scrollIntoView({behavior:"smooth"}));
+addEventListener("hashchange",show);show();
+</script></body></html>
