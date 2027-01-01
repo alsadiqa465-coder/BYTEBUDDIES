@@ -78,14 +78,14 @@ const hush=()=>{if(tts)speechSynthesis.cancel()};
 function say(text){if(!tts||!voiceOn)return;hush();const u=new SpeechSynthesisUtterance(text.replace(/=/g," equals ")),v=speechSynthesis.getVoices(),pick=["en-NG","en-GB","en"].map(l=>v.find(x=>x.lang.replace("_","-").startsWith(l))).find(Boolean);if(pick)u.voice=pick;u.lang=pick?pick.lang:"en-GB";u.rate=.92;u.pitch=1.15;speechSynthesis.speak(u)}
 const css=el("style");css.textContent=`
 #ada-open{position:fixed;right:14px;bottom:14px;z-index:90;background:#f4b41a;color:#14204d;border:3px solid #1c2a6b;border-radius:99px;font:700 1rem inherit;font-family:inherit;padding:12px 18px;min-height:48px;cursor:pointer;box-shadow:0 4px 14px #0004}
-#ada{position:fixed;right:8px;bottom:8px;left:8px;max-width:400px;margin-left:auto;height:min(560px,85vh);z-index:95;display:flex;flex-direction:column;background:#fff;color:#14204d;border:3px solid #1c2a6b;border-radius:20px;overflow:hidden;box-shadow:0 8px 30px #0005}#ada[hidden]{display:none}
-#ada header{display:flex;gap:6px;align-items:center;background:#1c2a6b;color:#fff;padding:8px 10px}#ada header b{flex:1}
+#ada{padding:0;margin-top:0;margin-bottom:0;position:fixed;right:8px;bottom:8px;left:8px;max-width:400px;margin-left:auto;height:min(560px,85vh);z-index:95;display:flex;flex-direction:column;background:#fff;color:#14204d;border:3px solid #1c2a6b;border-radius:20px;overflow:hidden;box-shadow:0 8px 30px #0005}#ada[hidden]{display:none}
+#ada header{border:0;margin:0;display:flex;gap:6px;align-items:center;background:#1c2a6b;color:#fff;padding:8px 10px}#ada header b{flex:1}
 #ada button{font:inherit;cursor:pointer;min-height:44px;border:2px solid #1c2a6b;border-radius:12px;background:#fff;color:#14204d;padding:6px 10px}
-#ada-log{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+#ada-log{flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
 .ada-m{white-space:pre-line;border-radius:14px;padding:8px 12px;max-width:90%;background:#fdf0c8;align-self:flex-start}.ada-m.me{background:#e4e8f7;align-self:flex-end}
 #ada-chips{display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;flex-shrink:0}#ada-chips button{white-space:nowrap}
 #ada form{display:flex;gap:6px;padding:0 10px 6px}#ada input{flex:1;min-width:0;font:inherit;font-size:16px;border:2px solid #1c2a6b;border-radius:12px;padding:8px}
-#ada small{padding:0 10px 8px;color:#444}#ada button.listening{background:#fde3da}`;
+#ada small{margin:0;padding:0 10px 8px;color:#444}#ada button.listening{background:#fde3da}`;
 document.head.append(css);
 const panel=el("section");panel.id="ada";panel.hidden=true;panel.setAttribute("aria-label","Ask Ada, lesson helper");
 const log=el("div");log.id="ada-log";log.setAttribute("aria-live","polite");
