@@ -35,6 +35,9 @@ const EX={
 const ONE={title:"Digital Devices",explain:"A device is a tool made to do a job. A digital device is an electronic tool that can receive, store, use and show information. Phones, laptops, desktop computers and smart watches are digital devices. We use them to call, learn and tell the time.",
   points:["Digital devices are electronic","A broom or chair is not a digital device"],words:[["Digital device","an electronic tool that can receive, store, use and show information"],["Device","a tool made to do a job"],["Electronic","uses electricity to work"],["Information","facts, pictures or sounds"]],
   prac:["Look around you","Pick out the digital devices","Say what each one is used for"],tip:"Ask an adult first and keep water away from devices.",quiz:[["Which one is a digital device?",["Broom","Smart watch","Chair"],1]]};
+// Each lesson's examples are shuffled and all used before any repeats.
+const OPEN=["For example:","Picture this:","Think of it this way:","Here is one you know:","Imagine this:"],bag={};
+function example(k){if(!bag[k]||!bag[k].length)bag[k]=[EX[k],...(ADA_MORE[k]||[])].map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);return OPEN[Math.random()*OPEN.length|0]+" "+bag[k].pop()}
 const data=k=>k==="1-1"?ONE:TOPICS[k];
 const KEYS=["1-1",...Object.keys(TOPICS)];
 const STOP=new Set("a an the is are was be of to in on at and or it its this that these those what whats which who how why when where do does can could i we you me my your please tell about explain mean means meaning define give us some for with from ada musa use used".split(" "));
@@ -52,16 +55,17 @@ function answer(q){
  if(/^(hi|hello|hey|good (morning|afternoon|evening))\b/.test(low.trim()))return{text:"Hello, my friend! I am Ada. Ask me about your ICT lessons, or say 'quiz me'."};
  if(/\bthank/.test(low))return{text:"You are welcome! Keep learning."};
  if(/\b(who are you|your name|are you (a )?(real|human|robot))\b/.test(low))return{text:"I am Ada, a computer helper on this site. I am not a real person. I only know the lessons in this course."};
- const words=toks(q).filter(w=>!["example","quiz","test","practical","step","safe","safety","lesson","topic","more","another","like","question"].includes(w)),here=lesson();
+ const words=toks(q).filter(w=>!["example","another","different","quiz","test","practical","step","safe","safety","lesson","topic","more","another","like","question"].includes(w)),here=lesson();
  let k=words.length?best(words,here):(here||last);
  const general={computer:["Computer: an electronic machine that takes in information, works on it, stores it and shows results.","1-2"]};
- if(words.length===1&&general[words[0]])return{k:general[words[0]][1],text:general[words[0]][0]+"\n\n"+EX["1-1"]};
+ if(words.length===1&&general[words[0]])return{k:general[words[0]][1],text:general[words[0]][0]+"\n\n"+example("1-2")};
+ if(!words.filter(w=>w!=="another").length&&/\banother|more\b/.test(low))k=last||k;
  if(!k&&/\bquiz|test me|ask me\b/.test(low))k=KEYS[Math.random()*KEYS.length|0];
  if(!k&&/\bsafe|safety|careful/.test(low))return{text:"Stay safe: keep your password private, do not share personal details, do not tap strange links, and tell a trusted adult if anything worries you. Near devices, keep water and food away and never touch damaged wires."};
  if(!k)return{text:words.length?"I don't know that one yet. Please ask your teacher. You can also ask me about passwords, the mouse, robots or any lesson.":"Which topic do you mean? Try 'What is a password?' or open a lesson and ask me again."};
  last=k;const d=data(k);
  if(/\bquiz|test me|ask me\b/.test(low)){quiz=d.quiz[Math.random()*d.quiz.length|0];return{k,text:`${quiz[0]}\n${quiz[1].map((o,i)=>"ABC"[i]+". "+o).join("\n")}\nType A, B or C.`}}
- if(/\bexample|like what|relate/.test(low))return{k,text:EX[k]};
+ if(/\bexample|another|like what|relate/.test(low))return{k,ex:true,text:example(k)};
  if(/\bsafe|safety|careful|danger/.test(low))return{k,text:`Stay safe: ${d.tip}`};
  if(/\bpractical|steps|how (do|can) (i|we)\b/.test(low))return{k,text:`Try this:\n${d.prac.map((s,i)=>i+1+". "+s).join("\n")}`};
  const joined=" "+toks(q).join(" ")+" ";
@@ -69,7 +73,7 @@ function answer(q){
  let text;
  if(term&&words.length<=term[1].split(" ").length)text=`${term[0][0]}: ${term[0][1]}.`;
  else{const s=d.explain.split(/(?<=[.!?])\s+/),hit=words.length?s.map((x,i)=>[has(x,words),i]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]||a[1]-b[1]).slice(0,2).map(x=>x[1]).sort((a,b)=>a-b):[];text=(hit.length?hit.map(i=>s[i]):s).join(" ")}
- return{k,text:`${text}\n\n${EX[k]}`}
+ return{k,ex:true,text:`${text}\n\n${example(k)}`}
 }
 const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n};
 const btn=(c,x,f)=>{const b=el("button",c,x);b.type="button";b.onclick=f;return b};
@@ -92,6 +96,7 @@ const log=el("div");log.id="ada-log";log.setAttribute("aria-live","polite");
 const add=(text,me)=>{const m=el("div","ada-m"+(me?" me":""),text);log.append(m);log.scrollTop=log.scrollHeight;return m};
 function ask(q){q=q.trim().slice(0,200);if(!q)return;add(q,true);const r=answer(q),m=add(r.text);
  if(r.k&&typeof go==="function"&&r.k!==lesson()){const b=btn("","Open lesson: "+data(r.k).title,()=>{close();go(r.k)});m.append(el("br"),b)}
+ if(r.k&&r.text){if(r.ex||r.text.includes("\n\n"))m.append(el("br"),btn("","Another example",()=>ask("another example")))}
  log.scrollTop=m.offsetTop-log.offsetTop-40;say(r.text)}
 const head=el("header"),vb=btn("","",()=>{voiceOn=!voiceOn;if(!voiceOn)hush();vl()}),vl=()=>vb.textContent=voiceOn?"🔊 Voice on":"🔇 Voice off";vl();
 function close(){hush();panel.hidden=true;open.hidden=false}
