@@ -79,7 +79,7 @@ const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==u
 const btn=(c,x,f)=>{const b=el("button",c,x);b.type="button";b.onclick=f;return b};
 const tts="speechSynthesis"in window&&"SpeechSynthesisUtterance"in window;let voiceOn=true;
 const hush=()=>{if(tts)speechSynthesis.cancel()};
-function say(text){if(!tts||!voiceOn)return;hush();const u=new SpeechSynthesisUtterance(text.replace(/=/g," equals ")),v=speechSynthesis.getVoices(),pick=["en-NG","en-GB","en"].map(l=>v.find(x=>x.lang.replace("_","-").startsWith(l))).find(Boolean);if(pick)u.voice=pick;u.lang=pick?pick.lang:"en-GB";u.rate=.92;u.pitch=1.15;speechSynthesis.speak(u)}
+function say(text){if(!tts||!voiceOn)return;hush();const u=new SpeechSynthesisUtterance(text.replace(/\bada\b/gi,"Ahdah").replace(/=/g," equals ")),v=speechSynthesis.getVoices(),pick=["en-NG","en-GB","en"].map(l=>v.find(x=>x.lang.replace("_","-").startsWith(l))).find(Boolean);if(pick)u.voice=pick;u.lang=pick?pick.lang:"en-GB";u.rate=.92;u.pitch=1.15;speechSynthesis.speak(u)}
 const css=el("style");css.textContent=`
 #ada-open{position:fixed;right:14px;bottom:14px;z-index:90;background:#f4b41a;color:#14204d;border:3px solid #1c2a6b;border-radius:99px;font:700 1rem inherit;font-family:inherit;padding:12px 18px;min-height:48px;cursor:pointer;box-shadow:0 4px 14px #0004}
 #ada{padding:0;margin-top:0;margin-bottom:0;position:fixed;right:8px;bottom:8px;left:8px;max-width:400px;margin-left:auto;height:min(560px,85vh);z-index:95;display:flex;flex-direction:column;background:#fff;color:#14204d;border:3px solid #1c2a6b;border-radius:20px;overflow:hidden;box-shadow:0 8px 30px #0005}#ada[hidden]{display:none}
