@@ -5,7 +5,20 @@ const say = t => { $("msg").textContent = t || ""; if (t) $("msg").scrollIntoVie
 async function run(q) { const { data, error } = await q; if (error) { say(error.message); throw error; } return data; }
 const field = (label, id, attrs = "") => `<label class="field">${label}<input id="${id}" ${attrs}></label>`;
 const options = (list, label) => list.map(x => `<option value="${esc(x.id)}">${esc(label(x))}</option>`).join("");
-let me, user, term = 1;
+let me, user, term = 1, step = null, cid = null, done = {};
+const HELP = { school: "Add the school and make up its access code for teachers.", class: "Create a class. The site makes the class code that pupils use.", pupils: "Add each pupil with a number and a PIN.", test: "Open the test when your pupils are ready.", scores: "See test marks and type practical and project marks.", lessons: "Lesson plans, notes, practicals and projects." };
+const NAMES = { school: "School", class: "Class", pupils: "Pupils", test: "Test", scores: "Scores", lessons: "Lessons" };
+const steps = () => [...(me.role === "super_admin" ? ["school"] : []), "class", "pupils", "test", "scores"];
+// Only the current step is on screen.
+function show() {
+  const list = steps();
+  $("steps").innerHTML = [...list, "lessons"].map((k, i) => `<button data-go="${k}" aria-current="${k === step ? "step" : "false"}">${k === "lessons" ? "" : `<b>${done[k] ? "✓" : i + 1}</b> `}${NAMES[k]}</button>`).join("");
+  const i = list.indexOf(step), next = i >= 0 ? list[i + 1] : null;
+  $("hint").textContent = (i >= 0 ? `Step ${i + 1} of ${list.length}: ` : "") + HELP[step];
+  $("next").innerHTML = next ? `<button class="btn" data-go="${next}">Next: ${NAMES[next]}</button>` : "";
+  app.querySelectorAll("[data-step]").forEach(x => x.hidden = !x.dataset.step.split(" ").includes(step));
+  app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { step = b.dataset.go; say(""); show(); scrollTo(0, 0); });
+}
 // One handler per form; errors are already shown by run().
 const onSubmit = (id, fn) => { const f = $(id); if (f) f.onsubmit = async e => { e.preventDefault(); say(""); const b = f.querySelector("button"); b.disabled = true; try { await fn(); } catch (x) { say(x.message); } b.disabled = false; }; };
 
@@ -42,7 +55,11 @@ async function dashboard() {
   const admin = me.role === "super_admin";
   app.innerHTML = `<p style="margin-top:20px">Signed in as <b>${esc(me.full_name)}</b> <button class="btn alt" id="out">Sign out</button> <button class="btn alt" id="pwb">Change password</button></p>
   <form id="pwf" class="card" hidden>${field("New password (8 or more characters)", "np", 'type="password" minlength="8" required autocomplete="new-password"')}<button class="btn">Save new password</button></form>
-  <div id="admin"></div><div class="card"><h2>My classes</h2><label class="field">Class<select id="cls"></select></label><form id="newclass"></form></div><div class="card"><h2>Term</h2><div class="tsel">${[1, 2, 3].map(x => `<button data-term="${x}" aria-pressed="${x === term}">Term ${x}</button>`).join("")}</div></div><div id="klass"></div><div id="materials"></div>`;
+  <nav class="tsteps" id="steps" aria-label="Steps"></nav><p class="thint" id="hint"></p>
+  <div id="admin" data-step="school"></div>
+  <div class="card" data-step="class"><h2>Add a class</h2><form id="newclass"></form></div>
+  <div class="card" data-step="class pupils test scores" id="pick"><label class="field">Your class<select id="cls"></select></label><p id="code"></p></div>
+  <div class="card" data-step="test scores lessons"><h2>Term</h2><div class="tsel">${[1, 2, 3].map(x => `<button data-term="${x}" aria-pressed="${x === term}">Term ${x}</button>`).join("")}</div></div><div id="klass"></div><div id="materials" data-step="lessons"></div><p id="next"></p>`;
   signOut();
   $("pwb").onclick = () => { $("pwf").hidden = !$("pwf").hidden; };
   onSubmit("pwf", async () => { const { error } = await db.auth.updateUser({ password: $("np").value }); if (error) return say(error.message); $("pwf").reset(); $("pwf").hidden = true; say("Password changed."); });
@@ -50,14 +67,20 @@ async function dashboard() {
   const schools = await run(db.from("schools").select("*").order("name"));
   const classes = await run(db.from("classes").select("*").order("name"));
   $("cls").innerHTML = options(classes, c => `${c.name} (code ${c.code})`) || `<option value="">No class yet</option>`;
-  $("newclass").innerHTML = `<h3>Add a class</h3>${admin ? `<label class="field">School<select id="sch" required>${options(schools, s => s.name)}</select></label>` : ""}${field("Class name, e.g. Primary 4A", "cn", "required")}<button class="btn">Add class</button>`;
+  const current = classes.find(c => c.id === cid) || classes[0];
+  if (current) $("cls").value = current.id;
+  done = { school: schools.length > 0, class: classes.length > 0 };
+  $("newclass").innerHTML = `${admin ? `<label class="field">School<select id="sch" required>${options(schools, s => s.name)}</select></label>` : ""}${field("Class name, e.g. Primary 4A", "cn", "required")}<button class="btn">Add class</button>`;
   onSubmit("newclass", async () => {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
-    await run(db.from("classes").insert({ school_id: admin ? $("sch").value : me.school_id, teacher_id: user.id, name: $("cn").value.trim(), code, session: "2026/2027" }));
+    const made = await run(db.from("classes").insert({ school_id: admin ? $("sch").value : me.school_id, teacher_id: user.id, name: $("cn").value.trim(), code, session: "2026/2027" }).select().single());
+    cid = made.id;
     await dashboard();
   });
-  $("cls").onchange = () => klass(classes.find(c => c.id === $("cls").value), schools);
-  if (classes.length) await klass(classes[0], schools);
+  $("cls").onchange = () => { cid = $("cls").value; klass(classes.find(c => c.id === cid), schools); };
+  if (current) await klass(current, schools);
+  if (!step) step = steps().find(k => !done[k]) || "scores";
+  show();
   app.querySelectorAll("[data-term]").forEach(x => x.onclick = async () => { term = +x.dataset.term; await dashboard(); });
   const mats = await run(db.from("teaching_materials").select("*").eq("term", term).order("week").order("kind"));
   $("materials").innerHTML = `<div class="card"><h2>Term ${term} teaching materials</h2>${mats.map(m => `<details><summary><b>${m.week ? `Week ${m.week}: ` : ""}${esc(m.title)}</b></summary><p class="pre">${esc(m.body)}</p></details>`).join("") || "<p>Nothing loaded yet, or your school has no active licence.</p>"}</div>`;
@@ -85,13 +108,16 @@ async function klass(c, schools) {
   const open = tests.find(t => t.term === term && new Date(t.closes) > new Date());
   const cols = [["mid_term", "Test", school.mid_weight], ["practical", "Practical", school.practical_weight], ["project", "Project", school.project_weight]];
   const get = (p, k) => scores.find(s => s.pupil_id === p.id && s.component === k);
-  $("klass").innerHTML = `<div class="card"><h2>${esc(c.name)}: class code ${esc(c.code)}</h2>
+  Object.assign(done, { pupils: pupils.length > 0, test: tests.length > 0, scores: scores.length > 0 });
+  $("code").innerHTML = `Class code: <b class="big">${esc(c.code)}</b>`;
+  $("klass").innerHTML = `<div class="card" data-step="pupils"><h2>${esc(c.name)}: ${pupils.length} pupil(s)</h2><ul>${pupils.map(p => `<li>${esc(p.pupil_no)}. ${esc(p.name)}</li>`).join("")}</ul>
   <form id="pup"><h3>Add a pupil</h3><p>Get parent or school consent first. Write down the PIN: it cannot be shown again.</p>${field("Pupil number", "pn", "required")}${field("Name", "pm", "required")}${field("PIN (4 to 6 digits)", "pp", 'required inputmode="numeric" pattern="[0-9]{4,6}"')}<button class="btn">Add pupil</button></form></div>
-  <div class="card"><h2>Term ${term} mid-term test (Weeks 1 to 5)</h2>${open ? `<p>Open until ${esc(new Date(open.closes).toLocaleString())}.</p><button class="btn alt" id="close">Close it now</button>` : `<form id="open">${field("Keep open for how many hours?", "hr", 'type="number" min="1" max="168" value="2" required')}<button class="btn">Open test for this class</button></form>`}</div>
-  <div class="card"><h2>Term ${term} score book</h2><p>Continuous assessment only. The mid-term test fills the test column.</p><div class="scroll"><table><tr><th>No.</th><th>Pupil</th>${cols.map(x => `<th>${x[1]} /${x[2]}</th>`).join("")}<th>Total</th></tr>
+  <div class="card" data-step="test"><h2>Term ${term} mid-term test (Weeks 1 to 5)</h2><p>Pupils need class code <b>${esc(c.code)}</b>, their number and PIN.</p>${open ? `<p>Open until ${esc(new Date(open.closes).toLocaleString())}.</p><button class="btn alt" id="close">Close it now</button>` : `<form id="open">${field("Keep open for how many hours?", "hr", 'type="number" min="1" max="168" value="2" required')}<button class="btn">Open test for this class</button></form>`}</div>
+  <div class="card" data-step="scores"><h2>Term ${term} score book</h2><p>Continuous assessment only. The mid-term test fills the test column.</p><div class="scroll"><table><tr><th>No.</th><th>Pupil</th>${cols.map(x => `<th>${x[1]} /${x[2]}</th>`).join("")}<th>Total</th></tr>
   ${pupils.map(p => `<tr><td>${esc(p.pupil_no)}</td><td>${esc(p.name)}</td>${cols.map(([k, label, max]) => `<td><input type="number" min="0" max="${max}" step="0.5" value="${get(p, k)?.mark ?? ""}" data-p="${p.id}" data-k="${k}" data-max="${max}" aria-label="${label} mark for ${esc(p.name)}"></td>`).join("")}<td><b>${cols.every(x => get(p, x[0])) ? cols.reduce((t, x) => t + Number(get(p, x[0]).mark), 0) : "-"}</b></td></tr>`).join("")}</table></div>
   <p><button class="btn alt" id="refresh">Refresh scores</button></p></div>`;
   const again = () => klass(c, schools);
+  if (step) show();
   $("refresh").onclick = again;
   onSubmit("pup", async () => { await run(db.rpc("add_pupil", { p_class: c.id, p_no: $("pn").value.trim(), p_name: $("pm").value.trim(), p_pin: $("pp").value })); await again(); });
   onSubmit("open", async () => {
