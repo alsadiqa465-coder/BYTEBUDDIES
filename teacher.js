@@ -40,9 +40,12 @@ function register() {
 
 async function dashboard() {
   const admin = me.role === "super_admin";
-  app.innerHTML = `<p style="margin-top:20px">Signed in as <b>${esc(me.full_name)}</b> <button class="btn alt" id="out">Sign out</button></p>
+  app.innerHTML = `<p style="margin-top:20px">Signed in as <b>${esc(me.full_name)}</b> <button class="btn alt" id="out">Sign out</button> <button class="btn alt" id="pwb">Change password</button></p>
+  <form id="pwf" class="card" hidden>${field("New password (8 or more characters)", "np", 'type="password" minlength="8" required autocomplete="new-password"')}<button class="btn">Save new password</button></form>
   <div id="admin"></div><div class="card"><h2>My classes</h2><label class="field">Class<select id="cls"></select></label><form id="newclass"></form></div><div class="card"><h2>Term</h2><div class="tsel">${[1, 2, 3].map(x => `<button data-term="${x}" aria-pressed="${x === term}">Term ${x}</button>`).join("")}</div></div><div id="klass"></div><div id="materials"></div>`;
   signOut();
+  $("pwb").onclick = () => { $("pwf").hidden = !$("pwf").hidden; };
+  onSubmit("pwf", async () => { const { error } = await db.auth.updateUser({ password: $("np").value }); if (error) return say(error.message); $("pwf").reset(); $("pwf").hidden = true; say("Password changed."); });
   if (admin) await adminPanel();
   const schools = await run(db.from("schools").select("*").order("name"));
   const classes = await run(db.from("classes").select("*").order("name"));
