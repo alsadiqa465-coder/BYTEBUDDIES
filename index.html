@@ -72,4 +72,5 @@ all("#toc [data-k]").forEach(b=>b.onclick=()=>go(b.dataset.k));
 all("[data-show]").forEach(b=>b.onclick=()=>{location.hash=b.dataset.show});
 all("[data-go]").forEach(b=>b.onclick=()=>$(b.dataset.go).scrollIntoView({behavior:"smooth"}));
 addEventListener("hashchange",show);show();
-</script></body></html>
+</script><script src="games.js"></script>
+</body></html>
