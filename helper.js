@@ -52,9 +52,9 @@ function answer(q){
  if(/\b(bull(y|ied|ying)|scared|afraid|hit me|beat me|touch(ed|es|ing)? me|abus|stranger|naked|nude|threat|followed me|sent me)\b/.test(low)&&!/^(what is|what does|define|explain)/.test(low))return{text:"That sounds important. It is not your fault. Please tell a parent, teacher or another grown-up you trust today. If it is online, do not reply. Keep the message, block the person and show a grown-up. If you are in danger now, ask for help to call 112."};
  if(quiz){const opts=quiz[1],n="abc".indexOf(low.trim()),given=n>=0?opts[n]:opts.find(o=>o.toLowerCase()===low.trim());
   if(given){const right=opts[quiz[2]],ok=given===right;quiz=null;return{text:ok?"Yes! Well done, you got it. Say 'quiz me' for another one.":`Good try! The answer is ${right}. Say 'quiz me' to try another.`}}quiz=null}
- if(/^(hi|hello|hey|good (morning|afternoon|evening))\b/.test(low.trim()))return{text:"Hello, my friend! I am Ada. Ask me about your ICT lessons, or say 'quiz me'."};
+ if(/^(hi|hello|hey|good (morning|afternoon|evening))\b/.test(low.trim()))return{text:"Hello, my friend! I am "+who+". Ask me about your ICT lessons, or say 'quiz me'."};
  if(/\bthank/.test(low))return{text:"You are welcome! Keep learning."};
- if(/\b(who are you|your name|are you (a )?(real|human|robot))\b/.test(low))return{text:"I am Ada, a computer helper on this site. I am not a real person. I only know the lessons in this course."};
+ if(/\b(who are you|your name|are you (a )?(real|human|robot))\b/.test(low))return{text:"I am "+who+", a computer helper on this site. I am not a real person. I only know the lessons in this course."};
  const words=toks(q).filter(w=>!["example","another","different","quiz","test","practical","step","safe","safety","lesson","topic","more","another","like","question"].includes(w)),here=lesson();
  let k=words.length?best(words,here):(here||last);
  const general={computer:["Computer: an electronic machine that takes in information, works on it, stores it and shows results.","1-2"]};
@@ -79,11 +79,19 @@ const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!==u
 const btn=(c,x,f)=>{const b=el("button",c,x);b.type="button";b.onclick=f;return b};
 const tts="speechSynthesis"in window&&"SpeechSynthesisUtterance"in window;let voiceOn=true;
 const hush=()=>{if(tts)speechSynthesis.cancel()};
-function say(text){if(!tts||!voiceOn)return;hush();const u=new SpeechSynthesisUtterance(text.replace(/\bada\b/gi,"Ahdah").replace(/=/g," equals ")),v=speechSynthesis.getVoices(),pick=["en-NG","en-GB","en"].map(l=>v.find(x=>x.lang.replace("_","-").startsWith(l))).find(Boolean);if(pick)u.voice=pick;u.lang=pick?pick.lang:"en-GB";u.rate=.92;u.pitch=1.15;speechSynthesis.speak(u)}
+let who="Ada";try{if(localStorage.getItem("bb-voice")==="Musa")who="Musa"}catch(e){}
+const FEMALE=/female|ezinne|zira|samantha|susan|hazel|libby|sonia|karen|moira|serena/i,MALE=/\bmale\b|abeo|david|mark\b|george|ryan|daniel|thomas|arthur|guy\b/i;
+function say(text){if(!tts||!voiceOn)return;hush();const u=new SpeechSynthesisUtterance(text.replace(/\bada\b/gi,"Ahdah").replace(/=/g," equals "));
+  const en=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)),rank=v=>{const l=v.lang.replace("_","-");return l.startsWith("en-NG")?0:l.startsWith("en-GB")?1:2};en.sort((a,b)=>rank(a)-rank(b));
+  const match=en.find(v=>(who==="Ada"?FEMALE:MALE).test(v.name)),pick=match||en[0];
+  if(pick)u.voice=pick;u.lang=pick?pick.lang:"en-GB";u.rate=.92;
+  // Many phones have one unnamed voice only, so the pitch also tells the two apart.
+  u.pitch=who==="Ada"?1.15:match?1:.7;speechSynthesis.speak(u)}
 const css=el("style");css.textContent=`
 #ada-open{position:fixed;right:14px;bottom:14px;z-index:90;background:#f4b41a;color:#14204d;border:3px solid #1c2a6b;border-radius:99px;font:700 1rem inherit;font-family:inherit;padding:12px 18px;min-height:48px;cursor:pointer;box-shadow:0 4px 14px #0004}
 #ada{padding:0;margin-top:0;margin-bottom:0;position:fixed;right:8px;bottom:8px;left:8px;max-width:400px;margin-left:auto;height:min(560px,85vh);z-index:95;display:flex;flex-direction:column;background:#fff;color:#14204d;border:3px solid #1c2a6b;border-radius:20px;overflow:hidden;box-shadow:0 8px 30px #0005}#ada[hidden]{display:none}
 #ada header{border:0;margin:0;display:flex;gap:6px;align-items:center;background:#1c2a6b;color:#fff;padding:8px 10px}#ada header b{flex:1}
+#ada header select{color:#14204d;background:#fff;font:inherit;min-height:44px;border-radius:12px;padding:4px}
 #ada button{font:inherit;cursor:pointer;min-height:44px;border:2px solid #1c2a6b;border-radius:12px;background:#fff;color:#14204d;padding:6px 10px}
 #ada-log{flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
 .ada-m{white-space:pre-line;border-radius:14px;padding:8px 12px;max-width:90%;background:#fdf0c8;align-self:flex-start}.ada-m.me{background:#e4e8f7;align-self:flex-end}
@@ -98,21 +106,22 @@ function ask(q){q=q.trim().slice(0,200);if(!q)return;add(q,true);const r=answer(
  if(r.k&&typeof go==="function"&&r.k!==lesson()){const b=btn("","Open lesson: "+data(r.k).title,()=>{close();go(r.k)});m.append(el("br"),b)}
  if(r.k&&r.text){if(r.ex||r.text.includes("\n\n"))m.append(el("br"),btn("","Another example",()=>ask("another example")))}
  log.scrollTop=m.offsetTop-log.offsetTop-40;say(r.text)}
-const head=el("header"),vb=btn("","",()=>{voiceOn=!voiceOn;if(!voiceOn)hush();vl()}),vl=()=>vb.textContent=voiceOn?"🔊 Voice on":"🔇 Voice off";vl();
+const head=el("header"),vb=btn("","",()=>{voiceOn=!voiceOn;if(!voiceOn)hush();vl()}),vl=()=>(vb.textContent=voiceOn?"🔊 On":"🔇 Off",vb.setAttribute("aria-label",voiceOn?"Voice on":"Voice off"));vl();
 function close(){hush();panel.hidden=true;open.hidden=false}
-head.append(el("b","","Ask Ada"));if(tts)head.append(vb);head.append(btn("","Close",()=>{close();open.focus()}));
+const title=el("b","","Ask "+who),pickv=el("select");pickv.setAttribute("aria-label","Choose your helper's voice");["Ada","Musa"].forEach(n=>pickv.append(new Option(n+(n==="Ada"?" (girl)":" (boy)"),n)));pickv.value=who;head.append(title);if(tts)head.append(pickv,vb);head.append(btn("","Close",()=>{close();open.focus()}));
 const chips=el("div");chips.id="ada-chips";["Explain this lesson","Give me an example","Quiz me","What is a password?","How do I stay safe?"].forEach(c=>chips.append(btn("",c,()=>ask(c))));
 const form=el("form"),input=el("input");input.placeholder="Type your question";input.setAttribute("aria-label","Your question");input.maxLength=200;input.autocomplete="off";
 const send=el("button","","Send");send.type="submit";
 form.onsubmit=e=>{e.preventDefault();ask(input.value);input.value=""};
-const note=el("small","","Ada is a computer helper, not a person. Do not type your name, address or password.");
+const note=el("small","",who+" is a computer helper, not a person. Do not type your name, address or password.");
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){let rec;const mic=btn("","🎤",()=>{if(rec){rec.stop();return}hush();rec=new SR();rec.lang="en-NG";mic.classList.add("listening");
   rec.onresult=e=>ask(e.results[0][0].transcript);rec.onerror=()=>add("I couldn't hear you. Please try again or type your question.");rec.onend=()=>{mic.classList.remove("listening");rec=null};
   try{rec.start()}catch(e){rec=null;mic.classList.remove("listening")}});mic.setAttribute("aria-label","Speak your question");form.append(input,mic,send);note.textContent+=" The 🎤 button uses your browser's speech service."}
 else form.append(input,send);
 panel.append(head,log,chips,form,note);
-const open=btn("","💬 Ask Ada",()=>{panel.hidden=false;open.hidden=true;if(!log.childElementCount){const t="Hello! I am Ada. Ask me about your ICT lessons.";add(t);say(t)}});open.id="ada-open";
+const open=btn("","💬 Ask "+who,()=>{panel.hidden=false;open.hidden=true;if(!log.childElementCount){const t="Hello! I am "+who+". Ask me about your ICT lessons.";add(t);say(t)}});open.id="ada-open";
+pickv.onchange=()=>{who=pickv.value;try{localStorage.setItem("bb-voice",who)}catch(e){}title.textContent="Ask "+who;open.textContent="💬 Ask "+who;panel.setAttribute("aria-label","Ask "+who+", lesson helper");note.firstChild.textContent=note.firstChild.textContent.replace(/^(Ada|Musa)/,who);const t="Hello! I am "+who+". Ask me about your ICT lessons.";add(t);say(t)};
 document.body.append(open,panel);
 panel.addEventListener("keydown",e=>{if(e.key==="Escape"){close();open.focus()}});
 document.body.style.paddingBottom="80px";

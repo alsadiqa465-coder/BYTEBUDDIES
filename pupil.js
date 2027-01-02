@@ -23,16 +23,31 @@ function login() {
 }
 async function list() {
   const tests = await call("my_tests", { p_token: token });
-  box.innerHTML = `<h2>My tests</h2>${tests.length ? tests.map((t, i) => `<button class="opt" data-i="${i}" ${t.done ? "disabled" : ""}>${esc(t.title)} ${t.done ? "(submitted)" : ""}</button>`).join("") : "<p>No test is open for your class right now.</p>"}<p class="msg" id="m" role="status"></p><button class="btn alt" id="out">Sign out</button>`;
+  box.innerHTML = `<h2>My tests</h2>${tests.length ? tests.map((t, i) => `<button class="opt" data-i="${i}">${esc(t.title)} ${t.done ? "(submitted: see results)" : ""}</button>`).join("") : "<p>No test is open for your class right now.</p>"}<p class="msg" id="m" role="status"></p><button class="btn alt" id="out">Sign out</button>`;
   $("out").onclick = login;
   box.querySelectorAll(".opt").forEach(b => b.onclick = async () => {
     try {
       test = tests[b.dataset.i].id;
+      if (tests[b.dataset.i].done) {
+        const rows = await call("review_test", { p_token: token, p_test: test });
+        return await results(rows[0]?.mark ?? "");
+      }
       qs = await call("get_test", { p_token: token, p_test: test });
       if (!qs.length) return fail({ message: "This test has no questions yet." });
       answers = {}; qs.forEach(q => { if (q.saved != null) answers[q.id] = q.saved; }); n = 0; ask();
     } catch (x) { fail(x); }
   });
+}
+// Shown only after submitting: each question, the pupil's choice and the right answer.
+async function results(score) {
+  let rows = [];
+  try { rows = await call("review_test", { p_token: token, p_test: test }); } catch (x) {}
+  const right = rows.filter(r => r.picked === r.correct).length;
+  box.innerHTML = `<div class="center"><img class="kids" src="art/kids.png" alt="Ada and Musa"><div class="big">${esc(Number(score))}</div><h2>Marks recorded.${rows.length ? ` You got ${right} of ${rows.length}.` : ""}</h2></div>
+  ${rows.map((r, i) => { const ok = r.picked === r.correct; return `<div class="rev ${ok ? "ok" : "no"}"><p><b>${i + 1}. ${esc(r.prompt)}</b></p><p>${ok ? "✅ Correct" : "❌ Not correct"}. You chose: ${esc(r.options[r.picked] ?? "nothing")}</p>${ok ? "" : `<p>Correct answer: <b>${esc(r.options[r.correct])}</b></p>`}</div>`; }).join("")}
+  <div class="center"><button class="btn alt" id="more">Back to my tests</button> <button class="btn" id="out">Sign out</button></div>`;
+  $("out").onclick = login; $("more").onclick = () => list().catch(fail);
+  scrollTo(0, 0);
 }
 function ask() {
   const q = qs[n], last = n === qs.length - 1;
@@ -51,8 +66,7 @@ function ask() {
     $("nx").disabled = true;
     try {
       const score = await call("submit_test", { p_token: token, p_test: test, p_answers: answers });
-      box.innerHTML = `<div class="center"><img class="kids" src="art/kids.png" alt="Ada and Musa"><div class="big">${esc(score)}</div><h2>Marks recorded. Well done!</h2><button class="btn" id="out">Sign out</button></div>`;
-      $("out").onclick = login;
+      await results(score);
     } catch (x) { $("nx").disabled = false; fail(x); }
   };
 }

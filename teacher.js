@@ -137,7 +137,7 @@ async function adminPanel() {
 }
 
 async function klass(c, schools) {
-  const pupils = await run(db.from("pupils").select("id,pupil_no,name").eq("class_id", c.id).order("pupil_no"));
+  const pupils = await run(db.from("pupils").select("id,pupil_no,name,parent_email").eq("class_id", c.id).order("pupil_no"));
   const scores = pupils.length ? await run(db.from("scores").select("*").eq("term", term).in("pupil_id", pupils.map(p => p.id))) : [];
   const tests = await run(db.from("tests").select("*").eq("class_id", c.id).order("opens", { ascending: false }));
   const mine = tests.filter(t => t.term === term && t.component);
@@ -146,8 +146,8 @@ async function klass(c, schools) {
   const get = (p, k) => scores.find(s => s.pupil_id === p.id && s.component === k);
   Object.assign(done, { pupils: pupils.length > 0, test: mine.length > 0, scores: scores.length > 0 });
   $("code").innerHTML = `Class code: <b class="big">${esc(c.code)}</b>`;
-  $("klass").innerHTML = `<div class="card" data-step="pupils"><h2>${esc(c.name)}: ${pupils.length} pupil(s)</h2><ul>${pupils.map(p => `<li>${esc(p.pupil_no)}. ${esc(p.name)}</li>`).join("")}</ul>
-  <form id="pup"><h3>Add a pupil</h3><p>Get parent or school consent first. Write down the PIN: it cannot be shown again.</p>${field("Pupil number", "pn", "required")}${field("Name", "pm", "required")}${field("PIN (4 to 6 digits)", "pp", 'required inputmode="numeric" pattern="[0-9]{4,6}"')}<button class="btn">Add pupil</button></form></div>
+  $("klass").innerHTML = `<div class="card" data-step="pupils"><h2>${esc(c.name)}: ${pupils.length} pupil(s)</h2><ul>${pupils.map(p => `<li>${esc(p.pupil_no)}. ${esc(p.name)}<br><small>${p.parent_email ? `Results go to ${esc(p.parent_email)}` : "No parent email"}</small> <button type="button" class="btn alt" data-mail="${p.id}">${p.parent_email ? "Change" : "Add email"}</button></li>`).join("")}</ul>
+  <form id="pup"><h3>Add a pupil</h3><p>Get parent or school consent first. Write down the PIN: it cannot be shown again.</p>${field("Pupil number", "pn", "required")}${field("Name", "pm", "required")}${field("PIN (4 to 6 digits)", "pp", 'required inputmode="numeric" pattern="[0-9]{4,6}"')}${field("Parent email (optional, only if the parent agreed)", "pe", 'type="email"')}<button class="btn">Add pupil</button></form></div>
   <div class="card" data-step="test"><h2>Term ${term} tests (30 marks)</h2><p>Pupils use class code <b>${esc(c.code)}</b>, their number and PIN. Each test has 20 questions.</p>
   ${field("When you open a test, keep it open for how many hours?", "hr", 'type="number" min="1" max="168" value="2" required')}
   ${PARTS.map(([k, label, max, last]) => {
@@ -163,9 +163,14 @@ async function klass(c, schools) {
   const again = () => klass(c, schools);
   if (step) show();
   $("refresh").onclick = again;
-  onSubmit("pup", async () => { await run(db.rpc("add_pupil", { p_class: c.id, p_no: $("pn").value.trim(), p_name: $("pm").value.trim(), p_pin: $("pp").value })); await again(); });
+  onSubmit("pup", async () => { const id = await run(db.rpc("add_pupil", { p_class: c.id, p_no: $("pn").value.trim(), p_name: $("pm").value.trim(), p_pin: $("pp").value })); if ($("pe").value.trim()) await run(db.rpc("set_parent_email", { p_pupil: id, p_email: $("pe").value.trim() })); await again(); });
   const part = k => PARTS.find(x => x[0] === k), testOf = k => mine.find(t => t.component === k);
   const act = (attr, fn) => $("klass").querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = async () => { say(""); b.disabled = true; try { await fn(b.dataset[attr]); } catch (x) { say(x.message); } b.disabled = false; });
+  act("mail", async id => {
+    const email = prompt("Parent's email address. Enter it only if the parent agreed to receive results. Leave empty to stop emails.", pupils.find(p => p.id === id).parent_email || "");
+    if (email === null) return;
+    await run(db.rpc("set_parent_email", { p_pupil: id, p_email: email.trim() })); await again();
+  });
   act("open", async k => {
     if (!$("hr").reportValidity()) return;
     const [, label, marks, last] = part(k), closes = new Date(Date.now() + $("hr").value * 3600000).toISOString();
