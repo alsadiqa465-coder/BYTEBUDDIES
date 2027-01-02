@@ -6,8 +6,43 @@ async function run(q) { const { data, error } = await q; if (error) { say(error.
 const field = (label, id, attrs = "") => `<label class="field">${label}<input id="${id}" ${attrs}></label>`;
 const options = (list, label) => list.map(x => `<option value="${esc(x.id)}">${esc(label(x))}</option>`).join("");
 let me, user, term = 1, step = null, cid = null, done = {};
-const HELP = { school: "Add the school and make up its access code for teachers.", class: "Create a class. The site makes the class code that pupils use.", pupils: "Add each pupil with a number and a PIN.", test: "Open the test when your pupils are ready.", scores: "See test marks and type practical and project marks.", lessons: "Lesson plans, notes, practicals and projects." };
-const NAMES = { school: "School", class: "Class", pupils: "Pupils", test: "Test", scores: "Scores", lessons: "Lessons" };
+const HELP = { school: "Add the school and make up its access code for teachers.", class: "Create a class. The site makes the class code that pupils use.", pupils: "Add each pupil with a number and a PIN.", test: "Each test stays locked until you open it. Open one at a time, when your class is ready.", scores: "Online tests fill these marks. For a paper test, type the mark yourself.", lessons: "Lesson plans, notes, practicals and projects." };
+const NAMES = { school: "School", class: "Class", pupils: "Pupils", test: "Tests", scores: "Scores", lessons: "Lessons" };
+// Continuous assessment: [key, name, marks, last week covered]. 30 marks in all, 20 questions a test.
+const PARTS = [["classwork", "Class work", 5, 4], ["homework", "Homework", 5, 2], ["project", "Project", 10, 8], ["debate_quiz", "Debate/Quiz", 5, 9], ["notes_attendance", "Notes/Attendance", 5, 10]];
+// Same class, term and test always gives the same 20 questions, so the paper matches the online test.
+const mix = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+async function pick(c, comp, last) {
+  const qs = await run(db.from("questions").select("id,week,prompt,options").eq("term", term).lte("week", last));
+  const rank = q => mix(q.id + c.id + term + comp), weeks = {};
+  qs.sort((a, b) => rank(a) - rank(b)).forEach(q => (weeks[q.week] ||= []).push(q));
+  const lists = Object.keys(weeks).sort((a, b) => a - b).map(w => weeks[w]), out = [];
+  while (out.length < 20 && lists.some(l => l.length)) lists.forEach(l => { if (out.length < 20 && l.length) out.push(l.shift()); });
+  return out.sort((a, b) => a.week - b.week);
+}
+function printSheet(html) {
+  let paper = $("paper");
+  if (!paper) { paper = document.createElement("div"); paper.id = "paper"; document.body.append(paper); }
+  paper.innerHTML = html;
+  document.body.classList.add("printing");
+  print();
+}
+const heading = (c, t) => `<p class="brand">ByteBuddies · Basic 4 Digital Literacy · ${esc(c.name)}</p><h2>Term ${term} ${t}</h2>`;
+async function printTest(c, [comp, name, marks, last], test, answers) {
+  let qs;
+  if (test) qs = (await run(db.from("test_questions").select("questions(id,week,prompt,options)").eq("test_id", test.id))).map(r => r.questions).sort((a, b) => a.week - b.week || mix(a.id + c.id + term + comp) - mix(b.id + c.id + term + comp));
+  else qs = await pick(c, comp, last);
+  if (qs.length < 20) return say("Fewer than 20 questions found. Check the course content and the school licence.");
+  const title = `${name} (${marks} marks)`;
+  if (answers) {
+    const keys = await run(db.from("answer_keys").select("question_id,correct").in("question_id", qs.map(q => q.id)));
+    const right = q => keys.find(k => k.question_id === q.id).correct;
+    return printSheet(`${heading(c, `${title}: answers`)}<p>Each correct answer is worth ${marks / 20} mark.</p><ol>${qs.map(q => `<li><b>${"ABC"[right(q)]}</b>. ${esc(q.options[right(q)])}</li>`).join("")}</ol>`);
+  }
+  printSheet(`${heading(c, title)}<p class="fill">Name: ______________________  Number: ______  Date: __________</p><p class="fill">Correct: ______ /20  Mark: ______ /${marks}</p><p>Circle one answer for each question.</p>
+  <ol>${qs.map(q => `<li>${esc(q.prompt)}<span>${q.options.map((o, i) => `<i>${"ABC"[i]}. ${esc(o)}</i>`).join("")}</span></li>`).join("")}</ol>`);
+}
+
 const steps = () => [...(me.role === "super_admin" ? ["school"] : []), "class", "pupils", "test", "scores"];
 // Only the current step is on screen.
 function show() {
@@ -16,6 +51,7 @@ function show() {
   const i = list.indexOf(step), next = i >= 0 ? list[i + 1] : null;
   $("hint").textContent = (i >= 0 ? `Step ${i + 1} of ${list.length}: ` : "") + HELP[step];
   $("next").innerHTML = next ? `<button class="btn" data-go="${next}">Next: ${NAMES[next]}</button>` : "";
+  document.body.classList.remove("printing");
   app.querySelectorAll("[data-step]").forEach(x => x.hidden = !x.dataset.step.split(" ").includes(step));
   app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { step = b.dataset.go; say(""); show(); scrollTo(0, 0); });
 }
@@ -101,33 +137,53 @@ async function adminPanel() {
 }
 
 async function klass(c, schools) {
-  const school = schools.find(s => s.id === c.school_id);
   const pupils = await run(db.from("pupils").select("id,pupil_no,name").eq("class_id", c.id).order("pupil_no"));
   const scores = pupils.length ? await run(db.from("scores").select("*").eq("term", term).in("pupil_id", pupils.map(p => p.id))) : [];
   const tests = await run(db.from("tests").select("*").eq("class_id", c.id).order("opens", { ascending: false }));
-  const open = tests.find(t => t.term === term && new Date(t.closes) > new Date());
-  const cols = [["mid_term", "Test", school.mid_weight], ["practical", "Practical", school.practical_weight], ["project", "Project", school.project_weight]];
+  const mine = tests.filter(t => t.term === term && t.component);
+  const sent = mine.length ? await run(db.from("attempts").select("test_id,submitted_at").in("test_id", mine.map(t => t.id))) : [];
+  const cols = PARTS.map(([k, label, max]) => [k, label, max]);
   const get = (p, k) => scores.find(s => s.pupil_id === p.id && s.component === k);
-  Object.assign(done, { pupils: pupils.length > 0, test: tests.length > 0, scores: scores.length > 0 });
+  Object.assign(done, { pupils: pupils.length > 0, test: mine.length > 0, scores: scores.length > 0 });
   $("code").innerHTML = `Class code: <b class="big">${esc(c.code)}</b>`;
   $("klass").innerHTML = `<div class="card" data-step="pupils"><h2>${esc(c.name)}: ${pupils.length} pupil(s)</h2><ul>${pupils.map(p => `<li>${esc(p.pupil_no)}. ${esc(p.name)}</li>`).join("")}</ul>
   <form id="pup"><h3>Add a pupil</h3><p>Get parent or school consent first. Write down the PIN: it cannot be shown again.</p>${field("Pupil number", "pn", "required")}${field("Name", "pm", "required")}${field("PIN (4 to 6 digits)", "pp", 'required inputmode="numeric" pattern="[0-9]{4,6}"')}<button class="btn">Add pupil</button></form></div>
-  <div class="card" data-step="test"><h2>Term ${term} mid-term test (Weeks 1 to 5)</h2><p>Pupils need class code <b>${esc(c.code)}</b>, their number and PIN.</p>${open ? `<p>Open until ${esc(new Date(open.closes).toLocaleString())}.</p><button class="btn alt" id="close">Close it now</button>` : `<form id="open">${field("Keep open for how many hours?", "hr", 'type="number" min="1" max="168" value="2" required')}<button class="btn">Open test for this class</button></form>`}</div>
-  <div class="card" data-step="scores"><h2>Term ${term} score book</h2><p>Continuous assessment only. The mid-term test fills the test column.</p><div class="scroll"><table><tr><th>No.</th><th>Pupil</th>${cols.map(x => `<th>${x[1]} /${x[2]}</th>`).join("")}<th>Total</th></tr>
-  ${pupils.map(p => `<tr><td>${esc(p.pupil_no)}</td><td>${esc(p.name)}</td>${cols.map(([k, label, max]) => `<td><input type="number" min="0" max="${max}" step="0.5" value="${get(p, k)?.mark ?? ""}" data-p="${p.id}" data-k="${k}" data-max="${max}" aria-label="${label} mark for ${esc(p.name)}"></td>`).join("")}<td><b>${cols.every(x => get(p, x[0])) ? cols.reduce((t, x) => t + Number(get(p, x[0]).mark), 0) : "-"}</b></td></tr>`).join("")}</table></div>
-  <p><button class="btn alt" id="refresh">Refresh scores</button></p></div>`;
+  <div class="card" data-step="test"><h2>Term ${term} tests (30 marks)</h2><p>Pupils use class code <b>${esc(c.code)}</b>, their number and PIN. Each test has 20 questions.</p>
+  ${field("When you open a test, keep it open for how many hours?", "hr", 'type="number" min="1" max="168" value="2" required')}
+  ${PARTS.map(([k, label, max, last]) => {
+    const t = mine.find(x => x.component === k), live = t && new Date(t.closes) > new Date();
+    const n = t ? sent.filter(a => a.test_id === t.id && a.submitted_at).length : 0;
+    return `<div class="part"><h3>${label} <small>${max} marks · Weeks 1 to ${last}</small></h3>
+    <p class="state${live ? " on" : ""}">${live ? `Open until ${esc(new Date(t.closes).toLocaleString())}` : t ? "Closed" : "Locked"}${t ? ` · ${n} of ${pupils.length} submitted` : ""}</p>
+    <p>${live ? `<button class="btn alt" data-shut="${k}">Close now</button>` : `<button class="btn" data-open="${k}">${t ? "Open again" : "Open"}</button>`} <button class="btn alt" data-paper="${k}">Print test</button> <button class="btn alt" data-key="${k}">Print answers</button></p></div>`;
+  }).join("")}<p>Opening a test again lets absent pupils take it. Pupils who have submitted cannot retake it.</p></div>
+  <div class="card" data-step="scores"><h2>Term ${term} score book</h2><p>Continuous assessment only, out of 30.</p><div class="scroll"><table><tr><th>No.</th><th>Pupil</th>${cols.map(x => `<th>${x[1]} /${x[2]}</th>`).join("")}<th>Total /30</th></tr>
+  ${pupils.map(p => `<tr><td>${esc(p.pupil_no)}</td><td>${esc(p.name)}</td>${cols.map(([k, label, max]) => `<td><input type="number" min="0" max="${max}" step="any" value="${get(p, k) ? Number(get(p, k).mark) : ""}" data-p="${p.id}" data-k="${k}" data-max="${max}" aria-label="${label} mark for ${esc(p.name)}"></td>`).join("")}<td><b>${cols.some(x => get(p, x[0])) ? Number(cols.reduce((t, x) => t + Number(get(p, x[0])?.mark || 0), 0).toFixed(2)) : "-"}</b></td></tr>`).join("")}</table></div>
+  <p><button class="btn alt" id="refresh">Refresh scores</button> <button class="btn alt" id="sheet">Print score sheet</button></p></div>`;
   const again = () => klass(c, schools);
   if (step) show();
   $("refresh").onclick = again;
   onSubmit("pup", async () => { await run(db.rpc("add_pupil", { p_class: c.id, p_no: $("pn").value.trim(), p_name: $("pm").value.trim(), p_pin: $("pp").value })); await again(); });
-  onSubmit("open", async () => {
-    const qs = await run(db.from("questions").select("id").eq("term", term).lte("week", 5));
-    if (!qs.length) return say("No questions found. Load the course content, and check the school licence.");
-    const t = await run(db.from("tests").insert({ class_id: c.id, term, title: `Term ${term} mid-term test`, opens: new Date(Date.now() - 60000).toISOString(), closes: new Date(Date.now() + $("hr").value * 3600000).toISOString() }).select().single());
-    await run(db.from("test_questions").insert(qs.map(q => ({ test_id: t.id, question_id: q.id }))));
+  const part = k => PARTS.find(x => x[0] === k), testOf = k => mine.find(t => t.component === k);
+  const act = (attr, fn) => $("klass").querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = async () => { say(""); b.disabled = true; try { await fn(b.dataset[attr]); } catch (x) { say(x.message); } b.disabled = false; });
+  act("open", async k => {
+    if (!$("hr").reportValidity()) return;
+    const [, label, marks, last] = part(k), closes = new Date(Date.now() + $("hr").value * 3600000).toISOString();
+    const t = testOf(k);
+    if (t) await run(db.from("tests").update({ closes }).eq("id", t.id));
+    else {
+      const qs = await pick(c, k, last);
+      if (qs.length < 20) return say("Fewer than 20 questions found. Check the course content and the school licence.");
+      const made = await run(db.from("tests").insert({ class_id: c.id, term, component: k, title: `Term ${term} ${label} (${marks} marks)`, opens: new Date(Date.now() - 60000).toISOString(), closes }).select().single());
+      const { error } = await db.from("test_questions").insert(qs.map(q => ({ test_id: made.id, question_id: q.id })));
+      if (error) { await db.from("tests").delete().eq("id", made.id); return say(error.message); }
+    }
     await again();
   });
-  if (open) $("close").onclick = async () => { await run(db.from("tests").update({ closes: new Date().toISOString() }).eq("id", open.id)); await again(); };
+  act("shut", async k => { await run(db.from("tests").update({ closes: new Date().toISOString() }).eq("id", testOf(k).id)); await again(); });
+  act("paper", k => printTest(c, part(k), testOf(k)));
+  act("key", k => printTest(c, part(k), testOf(k), true));
+  $("sheet").onclick = () => printSheet(`${heading(c, "score sheet (30 marks)")}<table><tr><th>No.</th><th>Pupil</th>${cols.map(x => `<th>${x[1]} /${x[2]}</th>`).join("")}<th>Total /30</th></tr>${pupils.map(p => `<tr><td>${esc(p.pupil_no)}</td><td>${esc(p.name)}</td>${cols.map(([k]) => `<td>${get(p, k) ? Number(get(p, k).mark) : ""}</td>`).join("")}<td>${cols.every(x => get(p, x[0])) ? Number(cols.reduce((t, x) => t + Number(get(p, x[0]).mark), 0).toFixed(2)) : ""}</td></tr>`).join("")}</table>`);
   $("klass").querySelectorAll("td input").forEach(i => i.onchange = async () => {
     const old = scores.find(s => s.pupil_id === i.dataset.p && s.component === i.dataset.k), mark = Number(i.value), max = Number(i.dataset.max);
     if (i.value === "" || mark < 0 || mark > max) { say(`Enter a mark from 0 to ${max}.`); return again(); }
