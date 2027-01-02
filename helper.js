@@ -1,7 +1,7 @@
 // "Ask Ada": a talking lesson helper. It answers only from the lessons; it is not an AI model.
 // Nothing typed here is saved or sent by this file.
 (() => {
-const EX={
+const EX=window.BB5?window.BB5.EX:{
 "1-1":"Think of the phone Mummy uses to call Grandma in the village. It takes in your voice, works on it and sends it out. A broom cannot do that!",
 "1-2":"It is like travel: from trekking, to a bicycle, to a car. Computers also moved from the abacus to huge machines to the small phone in a pocket.",
 "1-3":"A device is like your body: the camera is like your eyes, the microphone like your ears and the speaker like your mouth.",
@@ -38,8 +38,8 @@ const ONE={title:"Digital Devices",explain:"A device is a tool made to do a job.
 // Each lesson's examples are shuffled and all used before any repeats.
 const OPEN=["For example:","Picture this:","Think of it this way:","Here is one you know:","Imagine this:"],bag={};
 function example(k){if(!bag[k]||!bag[k].length)bag[k]=[EX[k],...(ADA_MORE[k]||[])].map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);return OPEN[Math.random()*OPEN.length|0]+" "+bag[k].pop()}
-const data=k=>k==="1-1"?ONE:TOPICS[k];
-const KEYS=["1-1",...Object.keys(TOPICS)];
+const data=k=>k==="1-1"&&!window.BB5?ONE:TOPICS[k];
+const KEYS=[...new Set(["1-1",...Object.keys(TOPICS)])];
 const STOP=new Set("a an the is are was be of to in on at and or it its this that these those what whats which who how why when where do does can could i we you me my your please tell about explain mean means meaning define give us some for with from ada musa use used".split(" "));
 const toks=s=>String(s).toLowerCase().replace(/[^a-z0-9+=\s]/g," ").split(/\s+/).filter(w=>w&&!STOP.has(w)).map(w=>w.length>3&&w.endsWith("s")&&!w.endsWith("ss")?w.slice(0,-1):w);
 const has=(text,words)=>{const t=new Set(toks(text));return words.filter(w=>t.has(w)).length};

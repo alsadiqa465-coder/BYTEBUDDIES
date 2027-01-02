@@ -1,7 +1,7 @@
 // ByteBuddies game zone. Stars are for fun and stay on this device; they are not CA scores.
 (() => {
 // week: [left basket, right basket, left items, right items]
-const SORT = {
+const SORT = window.BB5?window.BB5.SORT:{
 "1-1":["Digital","Not digital","Laptop;Smart watch;Mobile phone","Broom;Chair;Exercise book"],
 "1-2":["Long ago","Today","Abacus;Room-sized computer;Counting stones","Tablet;Smart watch;Mobile phone"],
 "1-3":["Lets you put things in","Gives things out","Keyboard;Mouse;Microphone","Monitor;Speaker;Screen"],
@@ -36,7 +36,7 @@ const SORT = {
 const WEEK1 = {words:[["Device","a tool made to do a job"],["Store","to keep something for later"]],
   prac:["Receive the picture","Use the picture","Store the picture","Show the picture"],
   quiz:[["Which one is a digital device?",["Broom","Smart watch","Chair"],1],["Which can you use to call your uncle?",["Mobile phone","Exercise book","Bucket"],0],["A digital device is",["a wooden tool","a kind of chair","an electronic tool"],2]]};
-const KEY="bb-stars",GAMES=[["sort","Sort it"],["word","Word builder"],["order","Step order"],["quiz","Quiz quest"]];
+const KEY=window.BB5?"bb-stars5":"bb-stars",GAMES=[["sort","Sort it"],["word","Word builder"],["order","Step order"],["quiz","Quiz quest"]];
 let S={},mute=false;
 try{S=JSON.parse(localStorage.getItem(KEY))||{};mute=localStorage.getItem(KEY+"-mute")==="1"}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(KEY+"-mute",mute?"1":"0")}catch(e){}};
@@ -71,7 +71,7 @@ const play={
    opts.forEach((o,j)=>{const b=btn("bb-step",o,()=>{if(j===c){beep(true);if(++i<d.quiz.length)next();else win()}else{hearts--;b.disabled=true;wrong(b,msg);h.textContent="❤️".repeat(hearts)+"🤍".repeat(3-hearts);h.setAttribute("aria-label",hearts+" hearts left");if(!hearts){stage.textContent="";stage.append(el("p","bb-msg","Out of hearts! Read the lesson again, then retry."),btn("btn","Try again",()=>{i=0;hearts=3;next()}))}}});row.append(b)});
    stage.append(h,el("h3","",`Question ${i+1}: ${q}`),row,msg)};next()}
 };
-function data(k){return k==="1-1"?WEEK1:TOPICS[k]}
+function data(k){return k==="1-1"&&!window.BB5?WEEK1:TOPICS[k]}
 function zone(k){const d=data(k),box=el("div","card bb-zone");box.dataset.k=k;
  const head=el("h2","","🎮 Game zone"),stars=el("p","bb-stars"),tabs=el("div","bb-row"),stage=el("div","bb-stage");
  const sound=btn("bb-sound","",()=>{mute=!mute;save();label()}),label=()=>{sound.textContent=mute?"🔇 Sound off":"🔊 Sound on"};label();

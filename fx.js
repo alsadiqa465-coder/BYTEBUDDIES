@@ -1,3 +1,14 @@
+// Each class keeps its own look. The class pages set it; the shared pages remember the last one chosen.
+(() => {
+const page=location.pathname.split("/").pop();let y="4";
+try{y=localStorage.getItem("bb-year")||"4"}catch(e){}
+if(page==="basic4.html")y="4";if(page==="basic5.html")y="5";
+try{localStorage.setItem("bb-year",y)}catch(e){}
+if(y==="5"){document.body.classList.add("y5");const f=document.createElement("link");f.rel="stylesheet";f.href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap";document.head.append(f);
+ document.querySelectorAll('header nav a[href^="basic4.html"]').forEach(a=>a.setAttribute("href",a.getAttribute("href").replace("basic4.html#learn","basic5.html#t-1-1").replace("basic4.html","basic5.html")))}
+const logo=document.querySelector("header .logo");
+if(logo){const a=document.createElement("a");a.className="bb-class";a.href="index.html#classes";a.textContent="Primary "+y+" ⇄";a.setAttribute("aria-label","Primary "+y+". Change class");logo.after(a)}
+})();
 // Navigation bar and 3D scroll effects. Motion is switched off for people who ask their device to reduce it.
 (() => {
 const css=document.createElement("style");css.textContent=`
@@ -12,7 +23,8 @@ header nav a::before,header nav button::before{content:attr(data-icon);font-size
 header nav a:hover,header nav button:hover{background:#ffffff26;transform:translateY(-2px)}
 header nav [aria-current=page],header nav button[aria-pressed=true]{background:linear-gradient(#ffd768,#f4b41a);color:#14193d;box-shadow:0 4px 0 #a97400,0 8px 14px #0005;transform:translateY(-2px)}
 header.scrolled nav a::before,header.scrolled nav button::before{font-size:.95rem}header.scrolled nav a,header.scrolled nav button{min-height:44px}
-@media(max-width:520px){header .bar{justify-content:center}header nav{width:100%}header nav a,header nav button{min-width:0;padding:4px 2px}header.scrolled .logo{display:none}header.scrolled .bar{padding-top:5px;padding-bottom:6px}}
+.bb-class{color:#14193d;background:#fff;border-radius:99px;padding:6px 14px;font:700 .9rem var(--head);text-decoration:none;min-height:36px}
+@media(max-width:520px){header .bar{justify-content:center}header nav{width:100%}header nav a,header nav button{min-width:0;padding:4px 2px}header.scrolled .logo{display:none}header.scrolled .bb-class{display:none}header.scrolled .bar{padding-top:5px;padding-bottom:6px}}
 #bb-progress{position:absolute;left:0;bottom:-4px;height:4px;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#f57c14,#fff,#178a5a)}
 .bb-zone,.sheet,section[id]{scroll-margin-top:120px}
 .card,.term,.tile,.sheet,.say,.def,.mission>div{transition:opacity .6s ease,transform .7s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
@@ -29,7 +41,7 @@ const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const links=[...header.querySelectorAll("nav a,nav button")],ICON=[["home","🏠"],["learn","📚"],["test","📝"],["teacher","🧑‍🏫"],["help","❓"],["book","📒"],["score","📒"]];
 links.forEach(a=>{const t=a.textContent.toLowerCase();a.dataset.icon=(ICON.find(i=>t.includes(i[0]))||[0,"⭐"])[1]});
 function current(){const page=location.pathname.split("/").pop()||"index.html",lesson=location.hash==="#learn"||location.hash.startsWith("#t-");
- links.filter(a=>a.tagName==="A").forEach(a=>{const [p,h]=a.getAttribute("href").split("#");const on=p===page&&(page!=="index.html"||!!h===lesson);on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current")})}
+ links.filter(a=>a.tagName==="A").forEach(a=>{const [p,h]=a.getAttribute("href").split("#");const on=p===page&&(!/^basic/.test(page)||!!h===lesson);on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current")})}
 addEventListener("hashchange",current);current();
 const bar=document.createElement("div");bar.id="bb-progress";bar.setAttribute("aria-hidden","true");header.append(bar);
 let waiting=false;

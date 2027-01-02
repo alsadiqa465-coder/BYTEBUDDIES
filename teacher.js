@@ -13,7 +13,7 @@ const PARTS = [["classwork", "Class work", 5, 4], ["homework", "Homework", 5, 2]
 // Same class, term and test always gives the same 20 questions, so the paper matches the online test.
 const mix = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 async function pick(c, comp, last) {
-  const qs = await run(db.from("questions").select("id,week,prompt,options").eq("term", term).lte("week", last));
+  const qs = await run(db.from("questions").select("id,week,prompt,options").eq("level", c.level).eq("term", term).lte("week", last));
   const rank = q => mix(q.id + c.id + term + comp), weeks = {};
   qs.sort((a, b) => rank(a) - rank(b)).forEach(q => (weeks[q.week] ||= []).push(q));
   const lists = Object.keys(weeks).sort((a, b) => a - b).map(w => weeks[w]), out = [];
@@ -27,7 +27,7 @@ function printSheet(html) {
   document.body.classList.add("printing");
   print();
 }
-const heading = (c, t) => `<p class="brand">ByteBuddies · Basic 4 Digital Literacy · ${esc(c.name)}</p><h2>Term ${term} ${t}</h2>`;
+const heading = (c, t) => `<p class="brand">ByteBuddies · Basic ${c.level} Digital Literacy · ${esc(c.name)}</p><h2>Term ${term} ${t}</h2>`;
 async function printTest(c, [comp, name, marks, last], test, answers) {
   let qs;
   if (test) qs = (await run(db.from("test_questions").select("questions(id,week,prompt,options)").eq("test_id", test.id))).map(r => r.questions).sort((a, b) => a.week - b.week || mix(a.id + c.id + term + comp) - mix(b.id + c.id + term + comp));
@@ -43,6 +43,11 @@ async function printTest(c, [comp, name, marks, last], test, answers) {
   <ol>${qs.map(q => `<li>${esc(q.prompt)}<span>${q.options.map((o, i) => `<i>${"ABC"[i]}. ${esc(o)}</i>`).join("")}</span></li>`).join("")}</ol>`);
 }
 
+// Year 5 lesson plans, notes and practicals are made from the Year 5 textbook lessons.
+const year5 = t => Array.from({ length: 10 }, (_, i) => { const w = i + 1, d = TOPICS[`${t}-${w}`], list = a => a.map(x => "- " + x).join("\n"); return [
+  { week: w, title: `Lesson plan: ${d.title}`, body: `Class: Primary 5\nDuration: 2 periods\n\nObjectives\n${list(d.obj)}\n\nKey words: ${d.words.map(x => x[0]).join(", ")}\n\n1. Introduction: ask what pupils already know about ${d.title}.\n2. Explain the key words.\n3. Teach the main points.\n4. Practical (below).\n5. Quick check with the practice questions on the lesson page.` },
+  { week: w, title: `Lesson note: ${d.title}`, body: `${d.explain}\n\n${list(d.points)}\n\nWords\n${list(d.words.map(x => `${x[0]}: ${x[1]}`))}\n\nSafety: ${d.tip}` },
+  { week: w, title: `Practical: ${d.title}`, body: `Do it\n${list(d.prac)}\n\nNo device: ${d.nodev}\nChallenge: ${d.challenge}\nTeacher check: ${d.check}` }]; }).flat();
 const steps = () => [...(me.role === "super_admin" ? ["school"] : []), "class", "pupils", "test", "scores"];
 // Only the current step is on screen.
 function show() {
@@ -102,24 +107,24 @@ async function dashboard() {
   if (admin) await adminPanel();
   const schools = await run(db.from("schools").select("*").order("name"));
   const classes = await run(db.from("classes").select("*").order("name"));
-  $("cls").innerHTML = options(classes, c => `${c.name} (code ${c.code})`) || `<option value="">No class yet</option>`;
+  $("cls").innerHTML = options(classes, c => `${c.name}, Primary ${c.level} (code ${c.code})`) || `<option value="">No class yet</option>`;
   const current = classes.find(c => c.id === cid) || classes[0];
   if (current) $("cls").value = current.id;
   done = { school: schools.length > 0, class: classes.length > 0 };
-  $("newclass").innerHTML = `${admin ? `<label class="field">School<select id="sch" required>${options(schools, s => s.name)}</select></label>` : ""}${field("Class name, e.g. Primary 4A", "cn", "required")}<button class="btn">Add class</button>`;
+  $("newclass").innerHTML = `${admin ? `<label class="field">School<select id="sch" required>${options(schools, s => s.name)}</select></label>` : ""}<label class="field">Class level<select id="lv"><option value="4">Primary 4</option><option value="5">Primary 5</option></select></label>${field("Class name, e.g. Primary 5A", "cn", "required")}<button class="btn">Add class</button>`;
   onSubmit("newclass", async () => {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
-    const made = await run(db.from("classes").insert({ school_id: admin ? $("sch").value : me.school_id, teacher_id: user.id, name: $("cn").value.trim(), code, session: "2026/2027" }).select().single());
+    const made = await run(db.from("classes").insert({ school_id: admin ? $("sch").value : me.school_id, teacher_id: user.id, name: $("cn").value.trim(), level: +$("lv").value, code, session: "2026/2027" }).select().single());
     cid = made.id;
     await dashboard();
   });
-  $("cls").onchange = () => { cid = $("cls").value; klass(classes.find(c => c.id === cid), schools); };
+  $("cls").onchange = async () => { cid = $("cls").value; await dashboard(); };
   if (current) await klass(current, schools);
   if (!step) step = steps().find(k => !done[k]) || "scores";
   show();
   app.querySelectorAll("[data-term]").forEach(x => x.onclick = async () => { term = +x.dataset.term; await dashboard(); });
-  const mats = await run(db.from("teaching_materials").select("*").eq("term", term).order("week").order("kind"));
-  $("materials").innerHTML = `<div class="card"><h2>Term ${term} teaching materials</h2>${mats.map(m => `<details><summary><b>${m.week ? `Week ${m.week}: ` : ""}${esc(m.title)}</b></summary><p class="pre">${esc(m.body)}</p></details>`).join("") || "<p>Nothing loaded yet, or your school has no active licence.</p>"}</div>`;
+  const mats = current?.level === 5 ? year5(term) : await run(db.from("teaching_materials").select("*").eq("term", term).order("week").order("kind"));
+  $("materials").innerHTML = `<div class="card"><h2>Primary ${current?.level || 4}: Term ${term} teaching materials</h2>${mats.map(m => `<details><summary><b>${m.week ? `Week ${m.week}: ` : ""}${esc(m.title)}</b></summary><p class="pre">${esc(m.body)}</p></details>`).join("") || "<p>Nothing loaded yet, or your school has no active licence.</p>"}</div>`;
 }
 
 async function adminPanel() {

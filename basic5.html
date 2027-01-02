@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ByteBuddies: Digital Literacy 5</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body>
+<header><div class="wrap bar"><span class="logo">Byte<b>Buddies</b></span><nav aria-label="Main"><a href="basic5.html">Home</a><a href="basic5.html#t-1-1">Learn</a><a href="pupil.html">Take a test</a><a href="teacher.html">Teachers</a><a href="guide.html">Help</a></nav></div></header>
+<main class="wrap"><section id="home">
+<div class="hero"><div><span class="tag">Primary 5 · Three terms · 30 topics</span><h1>Byte<span>Buddies</span></h1>
+<p><strong>Learn. Create. Explore. Innovate.</strong><br>The online companion to the Basic 5 Digital Literacy textbook.</p>
+<div class="row"><button class="btn" id="first">Start Week 1</button><a class="btn alt" href="teacher.html">I'm a teacher</a></div></div>
+<img class="kids" src="art/kids.png" alt="Ada and Musa"></div>
+<div class="block"><h2>What you will learn</h2><p>All 30 weeks are open.</p><div class="terms" id="toc"></div></div>
+</section><section id="topic" hidden></section></main>
+<script src="topics5.js"></script>
+<script src="extra5.js"></script>
+<script>
+const $=i=>document.getElementById(i),all=s=>document.querySelectorAll(s);
+$("toc").innerHTML=[1,2,3].map(t=>`<div class="term"><h3>Term ${t}</h3><ol>${Array.from({length:10},(_,i)=>`<li>${TOPICS[t+"-"+(i+1)].title} <button data-k="${t}-${i+1}" aria-label="Open ${TOPICS[t+"-"+(i+1)].title}">Open</button></li>`).join("")}</ol></div>`).join("");
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let cur="1-1";
+function topic(k){cur=k;const [tm,wk]=k.split("-"),d=TOPICS[k],li=a=>a.map(x=>`<li>${esc(x)}</li>`).join(""),prev=+wk>1?`${tm}-${wk-1}`:+tm>1?`${tm-1}-10`:null,next=+wk<10?`${tm}-${+wk+1}`:+tm<3?`${+tm+1}-1`:null;
+$("topic").innerHTML=`<div class="chips">${Array.from({length:10},(_,i)=>`<button data-k="${tm}-${i+1}" aria-pressed="${i+1==wk}" aria-label="Week ${i+1}">${i+1}</button>`).join("")}</div><span class="tag">Term ${tm} · Week ${wk}</span><h1>${esc(d.title)}</h1>
+<div class="say"><img src="${PIC("ada")}" alt="Ada"><p>This week we are learning about ${esc(d.title)}. Let's go!</p></div>
+<div class="card"><h2>Our mission</h2><ul>${li(d.obj)}</ul></div>
+<div class="card"><h2>Let's learn</h2><p>${esc(d.explain)}</p><ul>${li(d.points)}</ul></div>
+<div class="card"><h2>Word basket</h2>${d.words.map(w=>`<p><strong>${esc(w[0])}:</strong> ${esc(w[1])}</p>`).join("")}</div>
+<div class="card"><h2>Your turn</h2><ol>${li(d.prac)}</ol><p><strong>No device?</strong> ${esc(d.nodev)}.</p><p><strong>Challenge:</strong> ${esc(d.challenge)}</p></div>
+<div class="say r"><img src="${PIC("musa")}" alt="Musa"><p><strong>Stay safe:</strong> ${esc(d.tip)}</p></div>
+<div class="card"><h2>Practise (not recorded)</h2>${d.quiz.map((q,i)=>`<h3>${i+1}. ${esc(q[0])}</h3>${q[1].map((o,j)=>`<button class="opt" data-q="${i}" data-j="${j}">${esc(o)}</button>`).join("")}<p class="fb" role="status"></p>`).join("")}</div>
+<p class="row">${prev?`<button class="btn alt" data-k="${prev}">Previous week</button>`:""}${next?`<button class="btn" data-k="${next}">Next week</button>`:""}</p>`;
+all("#topic [data-k]").forEach(b=>b.onclick=()=>go(b.dataset.k));
+all("#topic [data-q]").forEach(b=>b.onclick=()=>{const q=b.dataset.q,ok=+b.dataset.j===d.quiz[q][2];all(`#topic [data-q="${q}"]`).forEach(x=>x.classList.remove("ok","no"));b.classList.add(ok?"ok":"no");all("#topic .fb")[q].textContent=ok?"Correct!":"Not quite. Try again."})}
+const PIC=n=>`art/${n}.png`;
+function go(k){location.hash="t-"+k}
+function show(){const m=location.hash.match(/^#t-([1-3]-(?:10|[1-9]))$/),v=m?"topic":"home";if(m)topic(m[1]);["home","topic"].forEach(x=>$(x).hidden=v!==x);scrollTo(0,0)}
+all("#toc [data-k]").forEach(b=>b.onclick=()=>go(b.dataset.k));
+$("first").onclick=()=>go("1-1");
+addEventListener("hashchange",show);show();
+</script><script src="games.js"></script>
+<script src="helper.js"></script>
+<script src="fx.js"></script>
+</body></html>
