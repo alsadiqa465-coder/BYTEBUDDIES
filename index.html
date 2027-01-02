@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ByteBuddies: Welcome</title>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;font:600 17px/1.5 'Nunito',system-ui,sans-serif;color:#17214d;background:linear-gradient(#bfe6ff,#fdf8ec 60%)}
 h1,h2{font-family:'Fredoka',sans-serif;line-height:1.1;margin:.2em 0}section{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}[hidden]{display:none!important}
-#load{background:#1b2a6b;color:#fff}.logo{font:700 clamp(2.6rem,11vw,4.5rem) 'Fredoka',sans-serif}.logo b{color:#f4b825}
+#load{background:#1b2a6b;color:#fff}.spin{position:relative;width:130px;height:130px;display:grid;place-items:center;font-size:3.2rem}.spin:before{content:"";position:absolute;inset:0;border-radius:50%;border:12px solid #ffffff33;border-top-color:#f4b825;border-right-color:#00c2b2;animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
+form{width:min(340px,100%);display:grid;gap:10px;text-align:left}input{width:100%;font:700 1.1rem 'Nunito',sans-serif;padding:12px;border:3px solid #1b2a6b;border-radius:14px;margin-top:4px}.msg{min-height:1.5em;color:#a3231a;margin:0}.plain{background:none;border:0;color:#1b2a6b;text-decoration:underline;min-height:44px}.logo{font:700 clamp(2.6rem,11vw,4.5rem) 'Fredoka',sans-serif}.logo b{color:#f4b825}
 .blocks{display:flex;gap:8px}.blocks i{width:18px;height:18px;border-radius:5px;background:#f4b825;animation:hop .9s ease-in-out infinite}.blocks i:nth-child(2){background:#f57c14;animation-delay:.12s}.blocks i:nth-child(3){background:#00c2b2;animation-delay:.24s}.blocks i:nth-child(4){background:#fff;animation-delay:.36s}@keyframes hop{40%{transform:translateY(-22px) rotate(45deg)}}
 .bar{width:min(280px,80vw);height:14px;border-radius:9px;background:#ffffff33;overflow:hidden}.bar u{display:block;height:100%;background:#f4b825;animation:fill 2.2s ease forwards}@keyframes fill{from{width:0}to{width:100%}}
 .bell{font-size:4rem;animation:ring 1.4s ease-in-out infinite;transform-origin:top center}@keyframes ring{0%,50%,100%{transform:rotate(0)}10%,30%{transform:rotate(18deg)}20%,40%{transform:rotate(-18deg)}}
@@ -17,26 +18,69 @@ button,.link{font:700 1.15rem 'Fredoka',sans-serif;cursor:pointer}.go{border:0;b
 .d4{background:#1b2a6b radial-gradient(circle,#ffffff38 2px,transparent 3px) 0 0/24px 24px;border:6px solid #f4b825}
 .d5{background:#2b1255 linear-gradient(90deg,transparent 30px,#00c2b255 30px 32px,transparent 32px) 0 0/40px 40px;border:6px solid #00c2b2;border-radius:16px 70px 12px 12px;font-family:'Baloo 2',sans-serif}
 .small a{color:#1b2a6b;margin:0 10px}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bar u{width:100%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bar u{width:100%}.spin:before{animation:turn 2s linear infinite!important}}
 </style></head><body>
-<section id="load" aria-live="polite"><div class="logo">Byte<b>Buddies</b></div><div class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="bar" aria-hidden="true"><u></u></div><p>Loading ByteBuddies… sharpening the pencils ✏️</p></section>
-<section id="welcome" hidden><div class="bell" aria-hidden="true">🔔</div><h1>Welcome! The bell has rung.</h1>
+<section id="load" aria-live="polite"><div class="logo">Byte<b>Buddies</b></div><div class="spin" aria-hidden="true">💻</div><div class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="bar" aria-hidden="true"><u></u></div><p>Loading ByteBuddies… sharpening the pencils ✏️</p></section>
+<section id="welcome" hidden><div class="bell" aria-hidden="true">🔔</div><h1 id="hi">Welcome! The bell has rung.</h1>
 <div class="talk"><img src="art/ada.png" alt="Ada"><p>Hey, you made it! I saved you a seat.</p></div>
 <div class="talk r"><img src="art/musa.png" alt="Musa"><p>Bring your sharp brain. Today we click, code and play!</p></div>
 <button class="go" id="here">I'm here! 🙋</button></section>
-<section id="classes" hidden><h1>Which classroom is yours?</h1><p>Tap your door to go in.</p>
+<section id="classes" hidden><h1>Which classroom is yours?</h1><p>Tap your door. Only your own class will open.</p>
 <div class="doors"><button class="door d4" data-y="4"><span>Primary</span><b>4</b><span>Devices, files and first code</span></button>
 <button class="door d5" data-y="5"><span>Primary</span><b>5</b><span>Learn. Create. Explore. Innovate.</span></button></div>
+<p class="msg" id="cm" role="status"></p><p id="who" hidden><button class="plain" id="out">Not you? Sign out</button></p>
 <p class="small"><a href="teacher.html">I'm a teacher</a><a href="pupil.html">Take a test</a><a href="guide.html">Help</a></p></section>
+<section id="sign" hidden><h1 id="st">Open your door</h1><p>Use the slip your teacher gave you.</p>
+<form id="f"><label>Class code<input id="c" required autocomplete="off" autocapitalize="characters"></label><label>Pupil number<input id="p" required autocomplete="off"></label><label>PIN<input id="i" type="password" inputmode="numeric" required autocomplete="off"></label><button class="go">Open my door 🔑</button></form>
+<p class="msg" id="m" role="status"></p><button class="plain" id="back">Back to the doors</button></section>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script>
 <script>
 (() => {
 // Links shared before the classes were split still open the right lesson.
 if(/^#(learn|t-)/.test(location.hash))return location.replace("basic4.html"+location.hash);
 const $=i=>document.getElementById(i),still=matchMedia("(prefers-reduced-motion: reduce)").matches;
-const only=id=>["load","welcome","classes"].forEach(x=>$(x).hidden=x!==id);
-if(location.hash==="#classes")only("classes");else setTimeout(()=>only("welcome"),still?600:2300);
-$("here").onclick=()=>only("classes");
-document.querySelectorAll(".door").forEach(d=>d.onclick=()=>{d.classList.add("open");try{localStorage.setItem("bb-year",d.dataset.y)}catch(e){}setTimeout(()=>location.href="basic"+d.dataset.y+".html",still?0:600)});
+const only=id=>{["load","classes","sign","welcome"].forEach(x=>$(x).hidden=x!==id);scrollTo(0,0)};
+const store=(k,v)=>{try{v===undefined?null:v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}try{return sessionStorage.getItem(k)}catch(e){return null}};
+const pass=()=>{try{const p=JSON.parse(store("bb-pass"));return p&&p.until>Date.now()?p:null}catch(e){return null}};
+const give=(level,name)=>store("bb-pass",JSON.stringify({level,name,until:Date.now()+3*3600000}));
+const client=o=>window.supabase&&supabase.createClient(SUPABASE_URL,SUPABASE_KEY,o);
+let want="4",teacher=false;
+// An approved teacher who is signed in on this device may open both doors.
+(async()=>{try{const db=client(),{data:{session}}=await db.auth.getSession();if(!session)return;const{data}=await db.from("profiles").select("approved").eq("id",session.user.id).maybeSingle();teacher=!!(data&&data.approved)}catch(e){}})();
+const doors=()=>{$("cm").textContent="";$("who").hidden=!pass();only("classes")};
+function enter(y){
+ try{localStorage.setItem("bb-year",y)}catch(e){}
+ const next=store("bb-next")||"";store("bb-next",null);
+ const d=document.querySelector(`.door[data-y="${y}"]`);if(!$("classes").hidden)d.classList.add("open");
+ setTimeout(()=>location.href=next.startsWith("basic"+y+".html")?next:"basic"+y+".html",still?0:600);
+}
+document.querySelectorAll(".door").forEach(d=>d.onclick=()=>{
+ const y=d.dataset.y,p=pass();
+ if(teacher){give(0,"Teacher");return enter(y)}
+ if(p&&p.level===+y)return enter(y);
+ if(p&&p.level){$("cm").textContent=`That door is for Primary ${y}. Your class is Primary ${p.level}.`;return}
+ want=y;$("st").textContent=`Primary ${y} door`;$("m").textContent="";only("sign");$("c").focus();
+});
+$("back").onclick=doors;
+$("out").onclick=()=>{store("bb-pass",null);doors()};
+$("f").onsubmit=async e=>{
+ e.preventDefault();const btn=$("f").querySelector("button");btn.disabled=true;$("m").textContent="Checking…";
+ try{
+  const db=client({auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"bb-pupil"}});
+  const{data:token,error}=await db.rpc("pupil_login",{p_class_code:$("c").value.trim().toUpperCase(),p_no:$("p").value.trim(),p_pin:$("i").value});
+  if(error)throw error;
+  if(!token){$("m").textContent="Check your details. After 5 wrong PINs, wait 15 minutes."}
+  else{
+   const me=await db.rpc("pupil_me",{p_token:token});if(me.error||!me.data.length)throw me.error||new Error();
+   const{name,level}=me.data[0];give(level,name);$("f").reset();
+   if(String(level)!==want){doors();$("cm").textContent=`That door is for Primary ${want}. Your class is Primary ${level}.`}
+   else{$("hi").textContent=`Welcome, ${name.trim().split(/\s+/)[0]}! The bell has rung.`;only("welcome")}
+  }
+ }catch(x){$("m").textContent="No connection. Try again."}
+ btn.disabled=false;
+};
+$("here").onclick=()=>enter(want);
+if(location.hash==="#classes")doors();else setTimeout(doors,2500);
 // Coming back with the Back button must show closed doors.
 addEventListener("pageshow",()=>document.querySelectorAll(".door").forEach(d=>d.classList.remove("open")));
 })();
